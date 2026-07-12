@@ -347,9 +347,14 @@ export default function Profile() {
 
       queryClient.invalidateQueries({ queryKey: getListReferencePhotosQueryKey() });
       toast({ title: "Photo uploaded", description: "Reference photo added successfully." });
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      toast({ title: "Upload failed", description: "There was a problem uploading your photo.", variant: "destructive" });
+      const serverMessage: string | undefined = err?.data?.error;
+      toast({
+        title: "Upload failed",
+        description: serverMessage || "There was a problem uploading your photo.",
+        variant: "destructive",
+      });
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
