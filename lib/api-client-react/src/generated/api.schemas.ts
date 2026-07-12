@@ -122,6 +122,17 @@ export interface ManualProductInput {
   canonicalUrl?: string | null;
 }
 
+/**
+ * One product/image that is part of a (possibly multi-item) look.
+ */
+export interface GenerationItemSummary {
+  productId: number;
+  productName: string;
+  retailerName: string;
+  canonicalUrl: string;
+  imageUrl: string;
+}
+
 export type TryOnGenerationStatus = typeof TryOnGenerationStatus[keyof typeof TryOnGenerationStatus];
 
 
@@ -136,7 +147,9 @@ export const TryOnGenerationStatus = {
 export interface TryOnGeneration {
   id: number;
   profileId: number;
+  /** The primary (first) item's product id. Kept for backward compatibility -- see `items` for the full outfit. */
   productId: number;
+  /** The primary (first) item's image url. Kept for backward compatibility -- see `items` for the full outfit. */
   originalImageUrl: string;
   /** @nullable */
   generatedImageUrl: string | null;
@@ -147,6 +160,8 @@ export interface TryOnGeneration {
   cached: boolean;
   saved: boolean;
   quality: string;
+  /** Every product/image that is part of this look (length 1 for a single-item try-on). */
+  items: GenerationItemSummary[];
   createdAt: string;
   updatedAt: string;
 }
@@ -164,6 +179,7 @@ export const GenerationHistoryItemStatus = {
 
 export interface GenerationHistoryItem {
   id: number;
+  /** The primary (first) item's product id. Kept for backward compatibility -- see `items` for the full outfit. */
   productId: number;
   productName: string;
   retailerName: string;
@@ -176,7 +192,15 @@ export interface GenerationHistoryItem {
   errorMessage: string | null;
   saved: boolean;
   quality: string;
+  /** Every product/image that is part of this look (length 1 for a single-item try-on). */
+  items: GenerationItemSummary[];
   createdAt: string;
+}
+
+export interface GenerationItemInput {
+  productId: number;
+  /** @minLength 1 */
+  imageUrl: string;
 }
 
 export type GenerationInputQuality = typeof GenerationInputQuality[keyof typeof GenerationInputQuality];
@@ -188,15 +212,15 @@ export const GenerationInputQuality = {
 } as const;
 
 export interface GenerationInput {
-  productId: number;
-  /** @minLength 1 */
-  imageUrl: string;
+  /** @minItems 1 */
+  items: GenerationItemInput[];
   referencePhotoId: number;
   quality?: GenerationInputQuality;
 }
 
 export interface SavedLook {
   id: number;
+  /** The primary (first) item's product id. Kept for backward compatibility -- see `items` for the full outfit. */
   productId: number;
   productName: string;
   retailerName: string;
@@ -204,6 +228,8 @@ export interface SavedLook {
   originalImageUrl: string;
   /** @nullable */
   generatedImageUrl: string | null;
+  /** Every product/image that is part of this look (length 1 for a single-item try-on). */
+  items: GenerationItemSummary[];
   createdAt: string;
 }
 

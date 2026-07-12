@@ -93,8 +93,19 @@ export default function History() {
                 </div>
 
                 <div className="flex-1 min-w-0">
-                  <h3 className="font-medium text-sm md:text-base truncate">{gen.productName}</h3>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wider mb-2">{gen.retailerName}</p>
+                  {gen.items.length > 1 ? (
+                    <>
+                      <h3 className="font-medium text-sm md:text-base truncate">The Look ({gen.items.length} items)</h3>
+                      <p className="text-xs text-muted-foreground tracking-wide mb-2 truncate">
+                        {gen.items.map((item) => item.productName).join(" + ")}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <h3 className="font-medium text-sm md:text-base truncate">{gen.productName}</h3>
+                      <p className="text-xs text-muted-foreground uppercase tracking-wider mb-2">{gen.retailerName}</p>
+                    </>
+                  )}
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide ${meta.className}`}>
                       <StatusIcon className={`w-3 h-3 ${gen.status === "processing" ? "animate-spin" : ""}`} />

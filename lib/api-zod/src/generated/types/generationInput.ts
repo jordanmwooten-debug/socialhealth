@@ -6,11 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { GenerationInputQuality } from './generationInputQuality';
+import type { GenerationItemInput } from './generationItemInput';
 
 export interface GenerationInput {
-  productId: number;
-  /** @minLength 1 */
-  imageUrl: string;
+  /** @minItems 1 */
+  items: GenerationItemInput[];
   referencePhotoId: number;
   quality?: GenerationInputQuality;
 }

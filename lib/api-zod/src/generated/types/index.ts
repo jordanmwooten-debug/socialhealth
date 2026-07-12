@@ -14,6 +14,8 @@ export * from './generationHistoryItem';
 export * from './generationHistoryItemStatus';
 export * from './generationInput';
 export * from './generationInputQuality';
+export * from './generationItemInput';
+export * from './generationItemSummary';
 export * from './healthStatus';
 export * from './manualProductInput';
 export * from './product';

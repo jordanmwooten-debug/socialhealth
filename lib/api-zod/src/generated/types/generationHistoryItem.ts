@@ -6,9 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { GenerationHistoryItemStatus } from './generationHistoryItemStatus';
+import type { GenerationItemSummary } from './generationItemSummary';
 
 export interface GenerationHistoryItem {
   id: number;
+  /** The primary (first) item's product id. Kept for backward compatibility -- see `items` for the full outfit. */
   productId: number;
   productName: string;
   retailerName: string;
@@ -21,5 +23,7 @@ export interface GenerationHistoryItem {
   errorMessage: string | null;
   saved: boolean;
   quality: string;
+  /** Every product/image that is part of this look (length 1 for a single-item try-on). */
+  items: GenerationItemSummary[];
   createdAt: Date;
 }

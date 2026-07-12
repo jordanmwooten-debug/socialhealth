@@ -340,7 +340,7 @@ export const GetProductResponse = zod.object({
  */
 export const ListGenerationsResponseItem = zod.object({
   "id": zod.number(),
-  "productId": zod.number(),
+  "productId": zod.number().describe('The primary (first) item\'s product id. Kept for backward compatibility -- see `items` for the full outfit.'),
   "productName": zod.string(),
   "retailerName": zod.string(),
   "canonicalUrl": zod.string(),
@@ -350,6 +350,13 @@ export const ListGenerationsResponseItem = zod.object({
   "errorMessage": zod.string().nullable(),
   "saved": zod.boolean(),
   "quality": zod.string(),
+  "items": zod.array(zod.object({
+  "productId": zod.number(),
+  "productName": zod.string(),
+  "retailerName": zod.string(),
+  "canonicalUrl": zod.string(),
+  "imageUrl": zod.string()
+}).describe('One product\/image that is part of a (possibly multi-item) look.')).describe('Every product\/image that is part of this look (length 1 for a single-item try-on).'),
   "createdAt": zod.coerce.date()
 })
 export const ListGenerationsResponse = zod.array(ListGenerationsResponseItem)
@@ -361,9 +368,12 @@ export const ListGenerationsResponse = zod.array(ListGenerationsResponseItem)
 
 
 
+
 export const CreateGenerationBody = zod.object({
+  "items": zod.array(zod.object({
   "productId": zod.number(),
-  "imageUrl": zod.string().min(1),
+  "imageUrl": zod.string().min(1)
+})).min(1),
   "referencePhotoId": zod.number(),
   "quality": zod.enum(['preview', 'high']).optional()
 })
@@ -371,8 +381,8 @@ export const CreateGenerationBody = zod.object({
 export const CreateGenerationResponse = zod.object({
   "id": zod.number(),
   "profileId": zod.number(),
-  "productId": zod.number(),
-  "originalImageUrl": zod.string(),
+  "productId": zod.number().describe('The primary (first) item\'s product id. Kept for backward compatibility -- see `items` for the full outfit.'),
+  "originalImageUrl": zod.string().describe('The primary (first) item\'s image url. Kept for backward compatibility -- see `items` for the full outfit.'),
   "generatedImageUrl": zod.string().nullable(),
   "providerId": zod.string(),
   "status": zod.enum(['queued', 'processing', 'completed', 'failed', 'cancelled']),
@@ -380,6 +390,13 @@ export const CreateGenerationResponse = zod.object({
   "cached": zod.boolean(),
   "saved": zod.boolean(),
   "quality": zod.string(),
+  "items": zod.array(zod.object({
+  "productId": zod.number(),
+  "productName": zod.string(),
+  "retailerName": zod.string(),
+  "canonicalUrl": zod.string(),
+  "imageUrl": zod.string()
+}).describe('One product\/image that is part of a (possibly multi-item) look.')).describe('Every product\/image that is part of this look (length 1 for a single-item try-on).'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -395,8 +412,8 @@ export const GetGenerationParams = zod.object({
 export const GetGenerationResponse = zod.object({
   "id": zod.number(),
   "profileId": zod.number(),
-  "productId": zod.number(),
-  "originalImageUrl": zod.string(),
+  "productId": zod.number().describe('The primary (first) item\'s product id. Kept for backward compatibility -- see `items` for the full outfit.'),
+  "originalImageUrl": zod.string().describe('The primary (first) item\'s image url. Kept for backward compatibility -- see `items` for the full outfit.'),
   "generatedImageUrl": zod.string().nullable(),
   "providerId": zod.string(),
   "status": zod.enum(['queued', 'processing', 'completed', 'failed', 'cancelled']),
@@ -404,6 +421,13 @@ export const GetGenerationResponse = zod.object({
   "cached": zod.boolean(),
   "saved": zod.boolean(),
   "quality": zod.string(),
+  "items": zod.array(zod.object({
+  "productId": zod.number(),
+  "productName": zod.string(),
+  "retailerName": zod.string(),
+  "canonicalUrl": zod.string(),
+  "imageUrl": zod.string()
+}).describe('One product\/image that is part of a (possibly multi-item) look.')).describe('Every product\/image that is part of this look (length 1 for a single-item try-on).'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -429,8 +453,8 @@ export const RegenerateGenerationParams = zod.object({
 export const RegenerateGenerationResponse = zod.object({
   "id": zod.number(),
   "profileId": zod.number(),
-  "productId": zod.number(),
-  "originalImageUrl": zod.string(),
+  "productId": zod.number().describe('The primary (first) item\'s product id. Kept for backward compatibility -- see `items` for the full outfit.'),
+  "originalImageUrl": zod.string().describe('The primary (first) item\'s image url. Kept for backward compatibility -- see `items` for the full outfit.'),
   "generatedImageUrl": zod.string().nullable(),
   "providerId": zod.string(),
   "status": zod.enum(['queued', 'processing', 'completed', 'failed', 'cancelled']),
@@ -438,6 +462,13 @@ export const RegenerateGenerationResponse = zod.object({
   "cached": zod.boolean(),
   "saved": zod.boolean(),
   "quality": zod.string(),
+  "items": zod.array(zod.object({
+  "productId": zod.number(),
+  "productName": zod.string(),
+  "retailerName": zod.string(),
+  "canonicalUrl": zod.string(),
+  "imageUrl": zod.string()
+}).describe('One product\/image that is part of a (possibly multi-item) look.')).describe('Every product\/image that is part of this look (length 1 for a single-item try-on).'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -453,8 +484,8 @@ export const CancelGenerationParams = zod.object({
 export const CancelGenerationResponse = zod.object({
   "id": zod.number(),
   "profileId": zod.number(),
-  "productId": zod.number(),
-  "originalImageUrl": zod.string(),
+  "productId": zod.number().describe('The primary (first) item\'s product id. Kept for backward compatibility -- see `items` for the full outfit.'),
+  "originalImageUrl": zod.string().describe('The primary (first) item\'s image url. Kept for backward compatibility -- see `items` for the full outfit.'),
   "generatedImageUrl": zod.string().nullable(),
   "providerId": zod.string(),
   "status": zod.enum(['queued', 'processing', 'completed', 'failed', 'cancelled']),
@@ -462,6 +493,13 @@ export const CancelGenerationResponse = zod.object({
   "cached": zod.boolean(),
   "saved": zod.boolean(),
   "quality": zod.string(),
+  "items": zod.array(zod.object({
+  "productId": zod.number(),
+  "productName": zod.string(),
+  "retailerName": zod.string(),
+  "canonicalUrl": zod.string(),
+  "imageUrl": zod.string()
+}).describe('One product\/image that is part of a (possibly multi-item) look.')).describe('Every product\/image that is part of this look (length 1 for a single-item try-on).'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -477,8 +515,8 @@ export const SaveGenerationParams = zod.object({
 export const SaveGenerationResponse = zod.object({
   "id": zod.number(),
   "profileId": zod.number(),
-  "productId": zod.number(),
-  "originalImageUrl": zod.string(),
+  "productId": zod.number().describe('The primary (first) item\'s product id. Kept for backward compatibility -- see `items` for the full outfit.'),
+  "originalImageUrl": zod.string().describe('The primary (first) item\'s image url. Kept for backward compatibility -- see `items` for the full outfit.'),
   "generatedImageUrl": zod.string().nullable(),
   "providerId": zod.string(),
   "status": zod.enum(['queued', 'processing', 'completed', 'failed', 'cancelled']),
@@ -486,6 +524,13 @@ export const SaveGenerationResponse = zod.object({
   "cached": zod.boolean(),
   "saved": zod.boolean(),
   "quality": zod.string(),
+  "items": zod.array(zod.object({
+  "productId": zod.number(),
+  "productName": zod.string(),
+  "retailerName": zod.string(),
+  "canonicalUrl": zod.string(),
+  "imageUrl": zod.string()
+}).describe('One product\/image that is part of a (possibly multi-item) look.')).describe('Every product\/image that is part of this look (length 1 for a single-item try-on).'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -496,12 +541,19 @@ export const SaveGenerationResponse = zod.object({
  */
 export const ListSavedLooksResponseItem = zod.object({
   "id": zod.number(),
-  "productId": zod.number(),
+  "productId": zod.number().describe('The primary (first) item\'s product id. Kept for backward compatibility -- see `items` for the full outfit.'),
   "productName": zod.string(),
   "retailerName": zod.string(),
   "canonicalUrl": zod.string(),
   "originalImageUrl": zod.string(),
   "generatedImageUrl": zod.string().nullable(),
+  "items": zod.array(zod.object({
+  "productId": zod.number(),
+  "productName": zod.string(),
+  "retailerName": zod.string(),
+  "canonicalUrl": zod.string(),
+  "imageUrl": zod.string()
+}).describe('One product\/image that is part of a (possibly multi-item) look.')).describe('Every product\/image that is part of this look (length 1 for a single-item try-on).'),
   "createdAt": zod.coerce.date()
 })
 export const ListSavedLooksResponse = zod.array(ListSavedLooksResponseItem)

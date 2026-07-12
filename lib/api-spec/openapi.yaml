@@ -820,6 +820,27 @@ components:
         canonicalUrl:
           type: ["string", "null"]
 
+    GenerationItemSummary:
+      type: object
+      description: One product/image that is part of a (possibly multi-item) look.
+      required:
+        - productId
+        - productName
+        - retailerName
+        - canonicalUrl
+        - imageUrl
+      properties:
+        productId:
+          type: integer
+        productName:
+          type: string
+        retailerName:
+          type: string
+        canonicalUrl:
+          type: string
+        imageUrl:
+          type: string
+
     TryOnGeneration:
       type: object
       required:
@@ -834,6 +855,7 @@ components:
         - cached
         - saved
         - quality
+        - items
         - createdAt
         - updatedAt
       properties:
@@ -843,8 +865,10 @@ components:
           type: integer
         productId:
           type: integer
+          description: The primary (first) item's product id. Kept for backward compatibility -- see `items` for the full outfit.
         originalImageUrl:
           type: string
+          description: The primary (first) item's image url. Kept for backward compatibility -- see `items` for the full outfit.
         generatedImageUrl:
           type: ["string", "null"]
         providerId:
@@ -860,6 +884,11 @@ components:
           type: boolean
         quality:
           type: string
+        items:
+          type: array
+          description: Every product/image that is part of this look (length 1 for a single-item try-on).
+          items:
+            $ref: "#/components/schemas/GenerationItemSummary"
         createdAt:
           type: string
           format: date-time
@@ -881,12 +910,14 @@ components:
         - errorMessage
         - saved
         - quality
+        - items
         - createdAt
       properties:
         id:
           type: integer
         productId:
           type: integer
+          description: The primary (first) item's product id. Kept for backward compatibility -- see `items` for the full outfit.
         productName:
           type: string
         retailerName:
@@ -906,22 +937,38 @@ components:
           type: boolean
         quality:
           type: string
+        items:
+          type: array
+          description: Every product/image that is part of this look (length 1 for a single-item try-on).
+          items:
+            $ref: "#/components/schemas/GenerationItemSummary"
         createdAt:
           type: string
           format: date-time
 
-    GenerationInput:
+    GenerationItemInput:
       type: object
       required:
         - productId
         - imageUrl
-        - referencePhotoId
       properties:
         productId:
           type: integer
         imageUrl:
           type: string
           minLength: 1
+
+    GenerationInput:
+      type: object
+      required:
+        - items
+        - referencePhotoId
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/GenerationItemInput"
         referencePhotoId:
           type: integer
         quality:
@@ -938,12 +985,14 @@ components:
         - canonicalUrl
         - originalImageUrl
         - generatedImageUrl
+        - items
         - createdAt
       properties:
         id:
           type: integer
         productId:
           type: integer
+          description: The primary (first) item's product id. Kept for backward compatibility -- see `items` for the full outfit.
         productName:
           type: string
         retailerName:
@@ -954,6 +1003,11 @@ components:
           type: string
         generatedImageUrl:
           type: ["string", "null"]
+        items:
+          type: array
+          description: Every product/image that is part of this look (length 1 for a single-item try-on).
+          items:
+            $ref: "#/components/schemas/GenerationItemSummary"
         createdAt:
           type: string
           format: date-time
