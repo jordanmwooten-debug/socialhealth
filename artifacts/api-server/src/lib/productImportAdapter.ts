@@ -9,6 +9,22 @@ import * as cheerio from "cheerio";
 
 export class ProductImportError extends Error {}
 
+// Many retailer sites run basic bot-detection that blocks bare/unfamiliar
+// User-Agents outright. These headers mimic a normal desktop browser
+// request as closely as a server-side fetch reasonably can. This won't
+// bypass JS-challenge/CAPTCHA-based protection (e.g. some Cloudflare
+// configurations), but it does resolve a meaningful share of 403s that are
+// just naive UA/header sniffing.
+const BROWSER_LIKE_HEADERS: Record<string, string> = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+  Accept:
+    "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+  "Accept-Language": "en-US,en;q=0.9",
+  "Sec-Fetch-Mode": "navigate",
+  "Sec-Fetch-Dest": "document",
+};
+
 export interface ExtractedProduct {
   retailerId: string;
   retailerName: string;
@@ -85,9 +101,7 @@ export async function fetchImageSafely(
     const response = await fetch(finalUrl, {
       redirect: "manual",
       signal: AbortSignal.timeout(10_000),
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; AlineBot/1.0; +https://replit.com)",
-      },
+      headers: BROWSER_LIKE_HEADERS,
     });
 
     if (response.status >= 300 && response.status < 400) {
@@ -142,9 +156,7 @@ export async function importProduct(rawUrl: string): Promise<ExtractedProduct> {
     const response = await fetch(finalUrl, {
       redirect: "manual",
       signal: AbortSignal.timeout(10_000),
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; AlineBot/1.0; +https://replit.com)",
-      },
+      headers: BROWSER_LIKE_HEADERS,
     });
 
     if (response.status >= 300 && response.status < 400) {
@@ -228,7 +240,11 @@ function extractProductFromHtml(html: string, canonicalUrl: string): ExtractedPr
   });
 
   const ogTitle = $('meta[property="og:title"]').attr("content");
-  const ogImage = $('meta[property="og:image"]').attr("content");
+  const ogImage =
+    $('meta[property="og:image"]').attr("content") ||
+    $('meta[property="og:image:secure_url"]').attr("content") ||
+    $('meta[name="twitter:image"]').attr("content") ||
+    $('meta[itemprop="image"]').attr("content");
   const ogDescription =
     $('meta[property="og:description"]').attr("content") ||
     $('meta[name="description"]').attr("content");
@@ -242,8 +258,15 @@ function extractProductFromHtml(html: string, canonicalUrl: string): ExtractedPr
 
   const offers = jsonLdProduct?.["offers"] as Record<string, unknown> | undefined;
   const offer = Array.isArray(offers) ? offers[0] : offers;
-  const price = offer?.["price"] != null ? Number(offer["price"]) : null;
-  const currency = (offer?.["priceCurrency"] as string | undefined) ?? null;
+  const metaPrice =
+    $('meta[property="product:price:amount"]').attr("content") ||
+    $('meta[itemprop="price"]').attr("content");
+  const metaCurrency =
+    $('meta[property="product:price:currency"]').attr("content") ||
+    $('meta[itemprop="priceCurrency"]').attr("content");
+  const priceRaw = offer?.["price"] ?? metaPrice;
+  const price = priceRaw != null ? Number(priceRaw) : null;
+  const currency = (offer?.["priceCurrency"] as string | undefined) ?? metaCurrency ?? null;
 
   const jsonLdImage = jsonLdProduct?.["image"];
   const jsonLdImages: string[] = Array.isArray(jsonLdImage)
