@@ -8,6 +8,7 @@ import {
   GetGenerationResponse,
   DeleteGenerationParams,
   RegenerateGenerationParams,
+  RegenerateGenerationBody,
   RegenerateGenerationResponse,
   CancelGenerationParams,
   CancelGenerationResponse,
@@ -286,6 +287,12 @@ router.post("/generations/:id/regenerate", async (req, res): Promise<void> => {
     return;
   }
 
+  const body = RegenerateGenerationBody.safeParse(req.body ?? {});
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+
   const activeProfileId = await getActiveProfileId(req.userId!);
 
   const [existing] = await db
@@ -298,7 +305,8 @@ router.post("/generations/:id/regenerate", async (req, res): Promise<void> => {
     return;
   }
 
-  if (!existing.referencePhotoId) {
+  const referencePhotoId = body.data.referencePhotoId ?? existing.referencePhotoId;
+  if (!referencePhotoId) {
     res.status(400).json({ error: "Original generation has no reference photo to regenerate from" });
     return;
   }
@@ -312,7 +320,7 @@ router.post("/generations/:id/regenerate", async (req, res): Promise<void> => {
   const result = await startGeneration(
     activeProfileId,
     items,
-    existing.referencePhotoId,
+    referencePhotoId,
     existing.quality as "preview" | "high",
   );
   if ("error" in result) {

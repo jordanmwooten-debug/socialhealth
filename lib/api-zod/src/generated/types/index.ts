@@ -26,6 +26,7 @@ export * from './profileInput';
 export * from './profileUpdate';
 export * from './referencePhoto';
 export * from './referencePhotoInput';
+export * from './regenerateGenerationInput';
 export * from './savedLook';
 export * from './tryOnGeneration';
 export * from './tryOnGenerationStatus';

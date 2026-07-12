@@ -383,6 +383,7 @@ export const CreateGenerationResponse = zod.object({
   "profileId": zod.number(),
   "productId": zod.number().describe('The primary (first) item\'s product id. Kept for backward compatibility -- see `items` for the full outfit.'),
   "originalImageUrl": zod.string().describe('The primary (first) item\'s image url. Kept for backward compatibility -- see `items` for the full outfit.'),
+  "referencePhotoId": zod.number().nullable().describe('The reference photo (person photo) this generation was composited onto.'),
   "generatedImageUrl": zod.string().nullable(),
   "providerId": zod.string(),
   "status": zod.enum(['queued', 'processing', 'completed', 'failed', 'cancelled']),
@@ -414,6 +415,7 @@ export const GetGenerationResponse = zod.object({
   "profileId": zod.number(),
   "productId": zod.number().describe('The primary (first) item\'s product id. Kept for backward compatibility -- see `items` for the full outfit.'),
   "originalImageUrl": zod.string().describe('The primary (first) item\'s image url. Kept for backward compatibility -- see `items` for the full outfit.'),
+  "referencePhotoId": zod.number().nullable().describe('The reference photo (person photo) this generation was composited onto.'),
   "generatedImageUrl": zod.string().nullable(),
   "providerId": zod.string(),
   "status": zod.enum(['queued', 'processing', 'completed', 'failed', 'cancelled']),
@@ -444,10 +446,14 @@ export const DeleteGenerationResponse = zod.void()
 
 
 /**
- * @summary Create a fresh generation for the same product/image, bypassing the cache
+ * @summary Create a fresh generation for the same items, optionally with a different reference photo, bypassing the cache
  */
 export const RegenerateGenerationParams = zod.object({
   "id": zod.coerce.number()
+})
+
+export const RegenerateGenerationBody = zod.object({
+  "referencePhotoId": zod.number().optional().describe('If provided, re-run the generation with this reference photo instead of the original one.')
 })
 
 export const RegenerateGenerationResponse = zod.object({
@@ -455,6 +461,7 @@ export const RegenerateGenerationResponse = zod.object({
   "profileId": zod.number(),
   "productId": zod.number().describe('The primary (first) item\'s product id. Kept for backward compatibility -- see `items` for the full outfit.'),
   "originalImageUrl": zod.string().describe('The primary (first) item\'s image url. Kept for backward compatibility -- see `items` for the full outfit.'),
+  "referencePhotoId": zod.number().nullable().describe('The reference photo (person photo) this generation was composited onto.'),
   "generatedImageUrl": zod.string().nullable(),
   "providerId": zod.string(),
   "status": zod.enum(['queued', 'processing', 'completed', 'failed', 'cancelled']),
@@ -486,6 +493,7 @@ export const CancelGenerationResponse = zod.object({
   "profileId": zod.number(),
   "productId": zod.number().describe('The primary (first) item\'s product id. Kept for backward compatibility -- see `items` for the full outfit.'),
   "originalImageUrl": zod.string().describe('The primary (first) item\'s image url. Kept for backward compatibility -- see `items` for the full outfit.'),
+  "referencePhotoId": zod.number().nullable().describe('The reference photo (person photo) this generation was composited onto.'),
   "generatedImageUrl": zod.string().nullable(),
   "providerId": zod.string(),
   "status": zod.enum(['queued', 'processing', 'completed', 'failed', 'cancelled']),
@@ -517,6 +525,7 @@ export const SaveGenerationResponse = zod.object({
   "profileId": zod.number(),
   "productId": zod.number().describe('The primary (first) item\'s product id. Kept for backward compatibility -- see `items` for the full outfit.'),
   "originalImageUrl": zod.string().describe('The primary (first) item\'s image url. Kept for backward compatibility -- see `items` for the full outfit.'),
+  "referencePhotoId": zod.number().nullable().describe('The reference photo (person photo) this generation was composited onto.'),
   "generatedImageUrl": zod.string().nullable(),
   "providerId": zod.string(),
   "status": zod.enum(['queued', 'processing', 'completed', 'failed', 'cancelled']),

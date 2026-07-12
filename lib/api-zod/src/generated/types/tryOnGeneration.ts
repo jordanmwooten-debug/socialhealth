@@ -15,6 +15,11 @@ export interface TryOnGeneration {
   productId: number;
   /** The primary (first) item's image url. Kept for backward compatibility -- see `items` for the full outfit. */
   originalImageUrl: string;
+  /**
+     * The reference photo (person photo) this generation was composited onto.
+     * @nullable
+     */
+  referencePhotoId: number | null;
   /** @nullable */
   generatedImageUrl: string | null;
   providerId: string;

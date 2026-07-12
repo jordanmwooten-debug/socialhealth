@@ -433,13 +433,19 @@ paths:
     post:
       operationId: regenerateGeneration
       tags: [generations]
-      summary: Create a fresh generation for the same product/image, bypassing the cache
+      summary: Create a fresh generation for the same items, optionally with a different reference photo, bypassing the cache
       parameters:
         - name: id
           in: path
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegenerateGenerationInput"
       responses:
         "201":
           description: New generation job created
@@ -848,6 +854,7 @@ components:
         - profileId
         - productId
         - originalImageUrl
+        - referencePhotoId
         - generatedImageUrl
         - providerId
         - status
@@ -869,6 +876,9 @@ components:
         originalImageUrl:
           type: string
           description: The primary (first) item's image url. Kept for backward compatibility -- see `items` for the full outfit.
+        referencePhotoId:
+          type: ["integer", "null"]
+          description: The reference photo (person photo) this generation was composited onto.
         generatedImageUrl:
           type: ["string", "null"]
         providerId:
@@ -974,6 +984,13 @@ components:
         quality:
           type: string
           enum: [preview, high]
+
+    RegenerateGenerationInput:
+      type: object
+      properties:
+        referencePhotoId:
+          type: integer
+          description: If provided, re-run the generation with this reference photo instead of the original one.
 
     SavedLook:
       type: object

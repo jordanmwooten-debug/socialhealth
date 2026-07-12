@@ -12,6 +12,7 @@ import {
   Product,
   TryOnGeneration,
   FeedbackInputCategory,
+  ReferencePhoto,
 } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -55,12 +56,15 @@ function GenerationResult({
   const saveGeneration = useSaveGeneration();
   const createFeedback = useCreateFeedback();
   const regenerate = useRegenerateGeneration();
+  const { data: photos = [] } = useListReferencePhotos();
   const [isRetrying, setIsRetrying] = useState(false);
 
   const [isSaved, setIsSaved] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [feedbackCategory, setFeedbackCategory] = useState<string>("");
   const [feedbackComment, setFeedbackComment] = useState("");
+  const [showChangePhoto, setShowChangePhoto] = useState(false);
+  const [isSwappingPhoto, setIsSwappingPhoto] = useState(false);
 
   useEffect(() => {
     if (gen?.saved) setIsSaved(true);
@@ -74,6 +78,32 @@ function GenerationResult({
         toast({ title: "Saved to Wardrobe", description: "You can view this in your Looks." });
       }
     });
+  };
+
+  const handleChangePhoto = (photoId: number) => {
+    if (!gen || photoId === gen.referencePhotoId) {
+      setShowChangePhoto(false);
+      return;
+    }
+    setIsSwappingPhoto(true);
+    regenerate.mutate(
+      { id: gen.id, data: { referencePhotoId: photoId } },
+      {
+        onSuccess: (newGen) => {
+          setIsSwappingPhoto(false);
+          setShowChangePhoto(false);
+          onRetry(newGen.id);
+        },
+        onError: (err: any) => {
+          setIsSwappingPhoto(false);
+          toast({
+            title: "Couldn't switch photo",
+            description: err?.data?.error || "Please try again.",
+            variant: "destructive",
+          });
+        },
+      },
+    );
   };
 
   const submitFeedback = () => {
@@ -229,6 +259,15 @@ function GenerationResult({
           </div>
 
           <div className="mt-auto space-y-4 pt-8 border-t border-border/50">
+            {photos.length > 1 && (
+              <Button
+                variant="outline"
+                onClick={() => setShowChangePhoto(true)}
+                className="w-full rounded-none h-12 border-border/80"
+              >
+                Change Photo
+              </Button>
+            )}
             <div className="flex gap-4">
               <Button variant="ghost" onClick={onReset} className="flex-1 rounded-none text-muted-foreground">
                 Start Over
@@ -278,6 +317,47 @@ function GenerationResult({
             <Button variant="outline" onClick={() => setShowFeedback(false)} className="rounded-none">Cancel</Button>
             <Button onClick={submitFeedback} disabled={!feedbackCategory || createFeedback.isPending} className="rounded-none bg-primary hover:bg-primary/90">
               Submit
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showChangePhoto} onOpenChange={(open) => !isSwappingPhoto && setShowChangePhoto(open)}>
+        <DialogContent className="rounded-none border-border/80 sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-xl">Change Photo</DialogTitle>
+            <DialogDescription className="font-light">
+              Pick a different reference photo to regenerate this look on.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 py-2">
+            {photos.map((photo: ReferencePhoto) => (
+              <button
+                key={photo.id}
+                onClick={() => handleChangePhoto(photo.id)}
+                disabled={isSwappingPhoto}
+                className={`relative aspect-[3/4] bg-muted border overflow-hidden transition-all duration-300 disabled:opacity-60 ${photo.id === gen.referencePhotoId ? "border-primary ring-2 ring-primary ring-offset-2" : "border-border/50 hover:border-primary/50"}`}
+              >
+                <StorageImage objectPath={photo.objectPath} className="w-full h-full object-cover" />
+                {photo.id === gen.referencePhotoId && (
+                  <div className="absolute top-2 right-2 w-6 h-6 bg-primary rounded-full flex items-center justify-center text-white shadow-md">
+                    <Check className="w-3 h-3" />
+                  </div>
+                )}
+                {isSwappingPhoto && photo.id !== gen.referencePhotoId && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-background/40">
+                    <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                  </div>
+                )}
+                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-2 pt-6">
+                  <span className="text-[10px] text-white uppercase tracking-wider">{photo.label}</span>
+                </div>
+              </button>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowChangePhoto(false)} disabled={isSwappingPhoto} className="rounded-none">
+              Cancel
             </Button>
           </DialogFooter>
         </DialogContent>

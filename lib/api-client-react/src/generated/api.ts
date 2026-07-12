@@ -34,6 +34,7 @@ import type {
   ProfileUpdate,
   ReferencePhoto,
   ReferencePhotoInput,
+  RegenerateGenerationInput,
   SavedLook,
   TryOnGeneration,
   UploadUrlRequest,
@@ -1469,16 +1470,17 @@ export const getRegenerateGenerationUrl = (id: number,) => {
 }
 
 /**
- * @summary Create a fresh generation for the same product/image, bypassing the cache
+ * @summary Create a fresh generation for the same items, optionally with a different reference photo, bypassing the cache
  */
-export const regenerateGeneration = async (id: number, options?: RequestInit): Promise<TryOnGeneration> => {
+export const regenerateGeneration = async (id: number,
+    regenerateGenerationInput?: RegenerateGenerationInput, options?: RequestInit): Promise<TryOnGeneration> => {
 
   return customFetch<TryOnGeneration>(getRegenerateGenerationUrl(id),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(regenerateGenerationInput)
   }
 );}
 
@@ -1487,8 +1489,8 @@ export const regenerateGeneration = async (id: number, options?: RequestInit): P
 
 
 export const getRegenerateGenerationMutationOptions = <TError = ErrorType<ErrorEnvelope>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateGeneration>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof regenerateGeneration>>, TError,{id: number}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateGeneration>>, TError,{id: number;data?: BodyType<RegenerateGenerationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof regenerateGeneration>>, TError,{id: number;data?: BodyType<RegenerateGenerationInput>}, TContext> => {
 
 const mutationKey = ['regenerateGeneration'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -1500,10 +1502,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof regenerateGeneration>>, {id: number}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof regenerateGeneration>>, {id: number;data?: BodyType<RegenerateGenerationInput>}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  regenerateGeneration(id,requestOptions)
+          return  regenerateGeneration(id,data,requestOptions)
         }
 
 
@@ -1514,18 +1516,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RegenerateGenerationMutationResult = NonNullable<Awaited<ReturnType<typeof regenerateGeneration>>>
-
+    export type RegenerateGenerationMutationBody = BodyType<RegenerateGenerationInput> | undefined
     export type RegenerateGenerationMutationError = ErrorType<ErrorEnvelope>
 
     /**
- * @summary Create a fresh generation for the same product/image, bypassing the cache
+ * @summary Create a fresh generation for the same items, optionally with a different reference photo, bypassing the cache
  */
 export const useRegenerateGeneration = <TError = ErrorType<ErrorEnvelope>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateGeneration>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateGeneration>>, TError,{id: number;data?: BodyType<RegenerateGenerationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof regenerateGeneration>>,
         TError,
-        {id: number},
+        {id: number;data?: BodyType<RegenerateGenerationInput>},
         TContext
       > => {
       return useMutation(getRegenerateGenerationMutationOptions(options));
