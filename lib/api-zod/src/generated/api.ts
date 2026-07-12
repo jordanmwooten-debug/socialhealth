@@ -31,8 +31,6 @@ export const GetProfileResponse = zod.object({
   "topSize": zod.string().nullable(),
   "bottomSize": zod.string().nullable(),
   "profileVersion": zod.number(),
-  "generationsToday": zod.number(),
-  "dailyGenerationLimit": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -63,8 +61,6 @@ export const UpdateProfileResponse = zod.object({
   "topSize": zod.string().nullable(),
   "bottomSize": zod.string().nullable(),
   "profileVersion": zod.number(),
-  "generationsToday": zod.number(),
-  "dailyGenerationLimit": zod.number(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })

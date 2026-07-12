@@ -290,12 +290,8 @@ export default function TryOn() {
         setGenerationId(gen.id);
         setStep("result");
       },
-      onError: (err: any) => {
-        if (err.status === 429) {
-          toast({ title: "Limit reached", description: "You've reached your daily generation limit.", variant: "destructive" });
-        } else {
-          toast({ title: "Failed to start", description: "Could not start generation.", variant: "destructive" });
-        }
+      onError: () => {
+        toast({ title: "Failed to start", description: "Could not start generation.", variant: "destructive" });
       }
     });
   };

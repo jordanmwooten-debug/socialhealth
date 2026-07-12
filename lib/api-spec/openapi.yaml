@@ -250,12 +250,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
-        "429":
-          description: Daily generation limit reached
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
 
   /generations/{id}:
     get:
@@ -321,12 +315,6 @@ paths:
                 $ref: "#/components/schemas/TryOnGeneration"
         "404":
           description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "429":
-          description: Daily generation limit reached
           content:
             application/json:
               schema:
@@ -519,8 +507,6 @@ components:
         - topSize
         - bottomSize
         - profileVersion
-        - generationsToday
-        - dailyGenerationLimit
         - createdAt
         - updatedAt
       properties:
@@ -543,10 +529,6 @@ components:
         bottomSize:
           type: ["string", "null"]
         profileVersion:
-          type: integer
-        generationsToday:
-          type: integer
-        dailyGenerationLimit:
           type: integer
         createdAt:
           type: string
