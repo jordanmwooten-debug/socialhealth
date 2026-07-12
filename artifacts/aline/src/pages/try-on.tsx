@@ -117,14 +117,16 @@ function GenerationResult({
         {/* Result Image */}
         <div className="lg:w-2/3">
           <div className="relative aspect-[3/4] bg-muted border border-border/50 shadow-sm overflow-hidden">
-            <img src={gen.generatedImageUrl || ""} alt="Generated Result" className="w-full h-full object-cover" />
+            {gen.generatedImageUrl && (
+              <StorageImage objectPath={gen.generatedImageUrl} alt="Generated Result" className="w-full h-full object-cover" />
+            )}
             <div className="absolute top-4 right-4 px-3 py-1.5 bg-black/40 backdrop-blur-md text-white text-xs font-medium tracking-widest uppercase rounded-sm flex items-center gap-2">
               <Sparkles className="w-3 h-3" />
-              Preview Render
+              AI Preview
             </div>
           </div>
           <p className="text-center text-xs text-muted-foreground mt-4 font-light italic">
-            * This is an AI-generated preview, not a final photoreal composite. Fit and colors are estimations.
+            * This is an AI-generated composite of your photo and the garment. Fit and colors are estimations, not a guarantee of final appearance.
           </p>
         </div>
 
@@ -279,7 +281,8 @@ export default function TryOn() {
     createGeneration.mutate({
       data: {
         productId: product.id,
-        imageUrl: selectedProductImage, // we pass the selected product image
+        imageUrl: selectedProductImage, // the garment/product image
+        referencePhotoId: selectedPhotoId, // the user's photo to composite onto
         quality: "preview"
       }
     }, {

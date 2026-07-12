@@ -133,6 +133,33 @@ export class ObjectStorageService {
     });
   }
 
+  /**
+   * Upload a buffer to a brand-new object entity (server-side write, no
+   * signed URL round trip). Returns the "/objects/uploads/<uuid>" entity
+   * path, using the same convention as user-uploaded reference photos so
+   * the frontend can render it with the same StorageImage component.
+   */
+  async uploadEntityBuffer(buffer: Buffer, contentType: string): Promise<string> {
+    const privateObjectDir = this.getPrivateObjectDir();
+    const objectId = randomUUID();
+    const fullPath = `${privateObjectDir}/uploads/${objectId}`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+    const bucket = objectStorageClient.bucket(bucketName);
+    const file = bucket.file(objectName);
+    await file.save(buffer, { contentType });
+    return `/objects/uploads/${objectId}`;
+  }
+
+  /**
+   * Download the raw bytes of an object entity given its "/objects/..." path.
+   */
+  async downloadEntityBuffer(objectPath: string): Promise<{ buffer: Buffer; contentType: string }> {
+    const file = await this.getObjectEntityFile(objectPath);
+    const [metadata] = await file.getMetadata();
+    const [buffer] = await file.download();
+    return { buffer, contentType: (metadata.contentType as string) || "application/octet-stream" };
+  }
+
   async getObjectEntityFile(objectPath: string): Promise<File> {
     if (!objectPath.startsWith('/objects/')) {
       throw new ObjectNotFoundError();

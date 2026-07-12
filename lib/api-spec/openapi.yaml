@@ -734,12 +734,15 @@ components:
       required:
         - productId
         - imageUrl
+        - referencePhotoId
       properties:
         productId:
           type: integer
         imageUrl:
           type: string
           minLength: 1
+        referencePhotoId:
+          type: integer
         quality:
           type: string
           enum: [preview, high]

@@ -215,6 +215,7 @@ export const GetProductResponse = zod.object({
 export const CreateGenerationBody = zod.object({
   "productId": zod.number(),
   "imageUrl": zod.string().min(1),
+  "referencePhotoId": zod.number(),
   "quality": zod.enum(['preview', 'high']).optional()
 })
 
