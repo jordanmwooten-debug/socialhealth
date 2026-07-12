@@ -9,7 +9,7 @@ import {
   GetProductParams,
   GetProductResponse,
 } from "@workspace/api-zod";
-import { importProduct, ProductImportError } from "../lib/productImportAdapter";
+import { importProduct, fetchImageSafely, ProductImportError } from "../lib/productImportAdapter";
 
 const router: IRouter = Router();
 
@@ -46,6 +46,19 @@ router.post("/products/manual", async (req, res): Promise<void> => {
   const parsed = CreateManualProductBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  try {
+    await fetchImageSafely(parsed.data.imageUrl);
+  } catch (error) {
+    if (error instanceof ProductImportError) {
+      req.log.warn({ err: error }, "Manual product image validation failed");
+      res.status(422).json({ error: error.message, code: "invalid_image_url" });
+      return;
+    }
+    req.log.error({ err: error }, "Unexpected manual product image validation error");
+    res.status(422).json({ error: "Could not load that image URL", code: "invalid_image_url" });
     return;
   }
 
