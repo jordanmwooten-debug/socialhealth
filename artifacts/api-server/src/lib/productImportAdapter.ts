@@ -59,6 +59,65 @@ async function assertSafeUrl(url: URL): Promise<void> {
 }
 
 /**
+ * Safely fetches an arbitrary user- or scraper-supplied URL and confirms it
+ * actually serves an image, not an HTML page (or anything else). Used both
+ * to validate manually-entered image URLs at product-creation time, and to
+ * fetch garment images for AI compositing.
+ *
+ * Applies the same SSRF protections as page imports: https-only, DNS
+ * resolution checked against private/loopback ranges, and redirects
+ * followed manually and re-validated at each hop.
+ */
+export async function fetchImageSafely(
+  rawUrl: string,
+): Promise<{ buffer: Buffer; contentType: string }> {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    throw new ProductImportError("Invalid URL");
+  }
+
+  let finalUrl = url;
+  for (let redirects = 0; redirects < 5; redirects++) {
+    await assertSafeUrl(finalUrl);
+
+    const response = await fetch(finalUrl, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(10_000),
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; AlineBot/1.0; +https://replit.com)",
+      },
+    });
+
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("location");
+      if (!location) {
+        throw new ProductImportError("Redirect without a location header");
+      }
+      finalUrl = new URL(location, finalUrl);
+      continue;
+    }
+
+    if (!response.ok) {
+      throw new ProductImportError(`Image URL returned status ${response.status}`);
+    }
+
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.toLowerCase().startsWith("image/")) {
+      throw new ProductImportError(
+        "That link doesn't point directly to an image. Right-click the product photo itself and choose \"Copy image address\" (not the page link).",
+      );
+    }
+
+    const arrayBuffer = await response.arrayBuffer();
+    return { buffer: Buffer.from(arrayBuffer), contentType };
+  }
+
+  throw new ProductImportError("Too many redirects while fetching image");
+}
+
+/**
  * Fetches and parses a product page from (in principle) any retailer.
  *
  * Protections against SSRF: https-only, DNS resolution checked against

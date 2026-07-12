@@ -2,6 +2,7 @@ import { db, generationsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { generateComposite } from "@workspace/integrations-gemini-ai/image";
 import { ObjectStorageService } from "./objectStorage";
+import { fetchImageSafely } from "./productImportAdapter";
 
 /**
  * Real AI try-on provider using Gemini's multimodal image model. Composites
@@ -19,13 +20,8 @@ export const TRY_ON_PROVIDER_ID = "gemini-nanobanana-v1";
 const objectStorageService = new ObjectStorageService();
 
 async function fetchImageAsBase64(url: string): Promise<{ data: string; mimeType: string }> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch image at ${url}: ${response.status}`);
-  }
-  const mimeType = response.headers.get("content-type") || "image/jpeg";
-  const arrayBuffer = await response.arrayBuffer();
-  return { data: Buffer.from(arrayBuffer).toString("base64"), mimeType };
+  const { buffer, contentType } = await fetchImageSafely(url);
+  return { data: buffer.toString("base64"), mimeType: contentType };
 }
 
 const COMPOSITE_PROMPT =
