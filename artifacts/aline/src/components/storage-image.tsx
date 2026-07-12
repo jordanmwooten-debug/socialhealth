@@ -10,8 +10,14 @@ interface StorageImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
 
 export function StorageImage({ objectPath, className, fallback, ...props }: StorageImageProps) {
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
-  
-  const { data: blob, isLoading, isError } = useGetStorageObject(objectPath, {
+
+  // Stored objectPath values look like "/objects/uploads/<uuid>" (the full
+  // entity path returned by the upload flow), but the GET /storage/objects/*
+  // route already prepends "/objects/" itself and expects only the part
+  // after that (e.g. "uploads/<uuid>") as the path param. Strip it here.
+  const relativeObjectPath = objectPath.replace(/^\/?objects\//, "");
+
+  const { data: blob, isLoading, isError } = useGetStorageObject(relativeObjectPath, {
     query: {
       enabled: !!objectPath,
       staleTime: 1000 * 60 * 60, // 1 hour

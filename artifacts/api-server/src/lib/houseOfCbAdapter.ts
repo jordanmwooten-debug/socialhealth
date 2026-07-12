@@ -9,6 +9,7 @@ import * as cheerio from "cheerio";
 const ALLOWED_HOSTNAMES = new Set([
   "houseofcb.com",
   "www.houseofcb.com",
+  "app.houseofcb.com",
   "thehouseofcb.com",
   "www.thehouseofcb.com",
 ]);
