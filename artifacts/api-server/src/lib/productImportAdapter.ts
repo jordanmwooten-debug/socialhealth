@@ -175,6 +175,26 @@ export async function importProduct(rawUrl: string): Promise<ExtractedProduct> {
   return extracted;
 }
 
+/**
+ * Resolves an image URL found in page metadata (which may be relative,
+ * protocol-relative like "//cdn.example.com/x.jpg", or plain http) against
+ * the canonical page URL, then upgrades http to https. Almost every modern
+ * retailer CDN (Shopify's included) serves the same asset over https even
+ * when the page's own markup happens to emit an http/protocol-relative
+ * link -- and https-only is our SSRF safety policy for fetching it later.
+ */
+function normalizeImageUrl(raw: string, baseUrl: string): string | null {
+  try {
+    const resolved = new URL(raw, baseUrl);
+    if (resolved.protocol === "http:") {
+      resolved.protocol = "https:";
+    }
+    return resolved.toString();
+  } catch {
+    return null;
+  }
+}
+
 function deriveNameFromHostname(hostname: string): string {
   const bare = hostname.toLowerCase().replace(/^www\./, "");
   const label = bare.split(".")[0] ?? bare;
@@ -232,7 +252,14 @@ function extractProductFromHtml(html: string, canonicalUrl: string): ExtractedPr
       ? [jsonLdImage]
       : [];
 
-  const imageUrls = Array.from(new Set([...jsonLdImages, ...(ogImage ? [ogImage] : [])]));
+  const rawImageUrls = [...jsonLdImages, ...(ogImage ? [ogImage] : [])];
+  const imageUrls = Array.from(
+    new Set(
+      rawImageUrls
+        .map((raw) => normalizeImageUrl(raw, canonicalUrl))
+        .filter((v): v is string => v !== null),
+    ),
+  );
 
   const hostname = new URL(canonicalUrl).hostname;
   const ogSiteName = $('meta[property="og:site_name"]').attr("content");
