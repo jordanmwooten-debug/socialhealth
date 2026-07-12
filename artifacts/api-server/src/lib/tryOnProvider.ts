@@ -94,13 +94,19 @@ function classifyItemType(productName: string, category: string | null): ItemTyp
 
 const IDENTITY_PRESERVATION =
   "You are a virtual try-on image compositor. IMAGE 1 is a photo of a real customer — this is the " +
-  "ONLY person who may appear in the output. IMAGE 2 is a retailer product photo of an item, which " +
-  "may itself be shown on a different model — you must completely ignore and discard that model's " +
-  "face, body, hair, skin tone, and pose. Do not use anything from image 2 except the item itself. ";
+  "ONLY person who may appear in the output. Preserve this person's exact facial identity: the same " +
+  "face shape, eyes, nose, mouth, eyebrows, jawline, skin tone and texture, hairstyle, and expression " +
+  "as image 1, pixel-faithful to the original — do not beautify, smooth, restyle, or generate a " +
+  "different-looking face. IMAGE 2 is a retailer product photo of an item, which may itself be shown " +
+  "on a different model — you must completely ignore and discard that model's face, body, hair, skin " +
+  "tone, and pose. Do not use anything from image 2 except the item itself. ";
 
 const OUTPUT_INSTRUCTIONS =
-  "The output must clearly be the same individual as image 1, not the model from image 2. " +
-  "Output only the final composited photo, no text.";
+  "The output must be immediately recognizable as the exact same individual as image 1 — same face, " +
+  "not the model from image 2 and not a generic or idealized face. Reproduce the item(s) faithfully: " +
+  "match every color, print, pattern placement, logo, texture, and silhouette detail exactly as shown " +
+  "in their product photo(s) rather than approximating or simplifying them. Output only the final " +
+  "composited photo, no text.";
 
 const ITEM_TYPE_LABEL: Record<ItemType, string> = {
   garment: "garment",
@@ -124,7 +130,7 @@ function buildMultiItemPrompt(itemTypes: ItemType[]): string {
   const taskParts = itemTypes.map((type, i) => {
     const imageRef = `image ${i + 2}`;
     if (type === "garment") {
-      return `the garment extracted from ${imageRef} (matching its cut, color, pattern, and fabric drape, adapted naturally to the person's body)`;
+      return `the garment extracted from ${imageRef}, reproduced exactly — matching its precise cut, color, print/pattern placement, logos, texture, and fabric drape from the product photo — adapted naturally to the person's body`;
     }
     if (type === "bag") {
       return `the bag extracted from ${imageRef}, carried naturally the way it is designed to be carried (e.g. handheld, over the shoulder, or crossbody, matching its strap/handle style), resting believably against the body with correct scale, perspective, and shadows`;
@@ -155,8 +161,9 @@ const COMPOSITE_PROMPTS: Record<ItemType, string> = {
     IDENTITY_PRESERVATION +
     "\n\nTask: generate one new photorealistic image showing the exact person from image 1 — same face, " +
     "identity, hairstyle, skin tone, body shape, and pose — now dressed in the garment extracted from " +
-    "image 2. Keep image 1's background and camera framing. Match the garment's cut, color, pattern, and " +
-    "fabric drape from image 2 as closely as possible, adapted naturally to the person's body from image 1. " +
+    "image 2. Keep image 1's background and camera framing. Reproduce the garment exactly: match its " +
+    "precise cut, color, print/pattern placement, logos, trims, and fabric drape from image 2 rather than " +
+    "approximating them, adapted naturally to the person's body from image 1. " +
     OUTPUT_INSTRUCTIONS,
   bag:
     IDENTITY_PRESERVATION +
