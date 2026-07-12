@@ -17,9 +17,11 @@ import {
   toProfileResponse,
   getActiveProfileId,
 } from "../lib/profileService";
+import { ObjectStorageService, UnsupportedImageError } from "../lib/objectStorage";
 import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
+const objectStorageService = new ObjectStorageService();
 
 router.use(requireAuth);
 
@@ -66,11 +68,24 @@ router.post("/profile/photos", async (req, res): Promise<void> => {
   }
 
   const profile = await getOrCreateActiveProfile(req.userId!);
+
+  let objectPath: string;
+  try {
+    objectPath = await objectStorageService.convertHeicEntityIfNeeded(parsed.data.objectPath);
+  } catch (error) {
+    if (error instanceof UnsupportedImageError) {
+      req.log.warn({ err: error }, "Unsupported reference photo image");
+      res.status(422).json({ error: error.message, code: "unsupported_image" });
+      return;
+    }
+    throw error;
+  }
+
   const [photo] = await db
     .insert(referencePhotosTable)
     .values({
       profileId: profile.id,
-      objectPath: parsed.data.objectPath,
+      objectPath,
       label: parsed.data.label,
     })
     .returning();

@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { Readable } from 'stream';
 import { File, Storage } from '@google-cloud/storage';
+import sharp from 'sharp';
 
 import {
   canAccessObject,
@@ -37,6 +38,16 @@ export class ObjectNotFoundError extends Error {
     Object.setPrototypeOf(this, ObjectNotFoundError.prototype);
   }
 }
+
+export class UnsupportedImageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UnsupportedImageError';
+    Object.setPrototypeOf(this, UnsupportedImageError.prototype);
+  }
+}
+
+const HEIC_CONTENT_TYPES = new Set(['image/heic', 'image/heif']);
 
 export class ObjectStorageService {
   constructor() {}
@@ -158,6 +169,43 @@ export class ObjectStorageService {
     const [metadata] = await file.getMetadata();
     const [buffer] = await file.download();
     return { buffer, contentType: (metadata.contentType as string) || "application/octet-stream" };
+  }
+
+  /**
+   * iPhones default to shooting HEIC, which browsers other than Safari
+   * cannot render in an <img> tag (and which the AI provider can't accept
+   * either). If the just-uploaded entity is HEIC/HEIF, transcode it to JPEG
+   * in place and repoint the entity at the converted bytes so the rest of
+   * the app never has to think about the original format again.
+   *
+   * Returns the object path to actually store (unchanged if the upload
+   * wasn't HEIC/HEIF). Throws UnsupportedImageError if the file claims to be
+   * HEIC/HEIF but libheif can't decode it (this does happen -- e.g. iOS
+   * "Live Photo" HEIC files with more embedded auxiliary images than
+   * libheif's security limits allow).
+   */
+  async convertHeicEntityIfNeeded(objectPath: string): Promise<string> {
+    const file = await this.getObjectEntityFile(objectPath);
+    const [metadata] = await file.getMetadata();
+    const contentType = ((metadata.contentType as string) || '').toLowerCase();
+
+    if (!HEIC_CONTENT_TYPES.has(contentType)) {
+      return objectPath;
+    }
+
+    const [buffer] = await file.download();
+
+    let jpegBuffer: Buffer;
+    try {
+      jpegBuffer = await sharp(buffer).rotate().jpeg({ quality: 90 }).toBuffer();
+    } catch (error) {
+      throw new UnsupportedImageError(
+        "That photo couldn't be converted from HEIC. Please export it as a JPEG or PNG " +
+          '(e.g. share it from your Photos app with "Most Compatible" turned on) and upload again.',
+      );
+    }
+
+    return this.uploadEntityBuffer(jpegBuffer, 'image/jpeg');
   }
 
   async getObjectEntityFile(objectPath: string): Promise<File> {
