@@ -23,15 +23,18 @@ import type {
   ErrorEnvelope,
   Feedback,
   FeedbackInput,
+  GenerationHistoryItem,
   GenerationInput,
   HealthStatus,
   ManualProductInput,
   Product,
   ProductImportInput,
   Profile,
+  ProfileInput,
   ProfileUpdate,
   ReferencePhoto,
   ReferencePhotoInput,
+  RegenerateGenerationInput,
   SavedLook,
   TryOnGeneration,
   UploadUrlRequest,
@@ -152,7 +155,7 @@ export const getGetProfileUrl = () => {
 }
 
 /**
- * @summary Get the demo profile (auto-created on first access)
+ * @summary Get the signed-in account's active profile (auto-created on first access)
  */
 export const getProfile = async ( options?: RequestInit): Promise<Profile> => {
 
@@ -176,7 +179,7 @@ export const getGetProfileQueryKey = () => {
     }
 
 
-export const getGetProfileQueryOptions = <TData = Awaited<ReturnType<typeof getProfile>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetProfileQueryOptions = <TData = Awaited<ReturnType<typeof getProfile>>, TError = ErrorType<ErrorEnvelope>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -195,14 +198,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getProfile>>>
-export type GetProfileQueryError = ErrorType<unknown>
+export type GetProfileQueryError = ErrorType<ErrorEnvelope>
 
 
 /**
- * @summary Get the demo profile (auto-created on first access)
+ * @summary Get the signed-in account's active profile (auto-created on first access)
  */
 
-export function useGetProfile<TData = Awaited<ReturnType<typeof getProfile>>, TError = ErrorType<unknown>>(
+export function useGetProfile<TData = Awaited<ReturnType<typeof getProfile>>, TError = ErrorType<ErrorEnvelope>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
@@ -229,7 +232,7 @@ export const getUpdateProfileUrl = () => {
 }
 
 /**
- * @summary Update profile fields
+ * @summary Update the active profile's fields
  */
 export const updateProfile = async (profileUpdate: ProfileUpdate, options?: RequestInit): Promise<Profile> => {
 
@@ -278,7 +281,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateProfileMutationError = ErrorType<ErrorEnvelope>
 
     /**
- * @summary Update profile fields
+ * @summary Update the active profile's fields
  */
 export const useUpdateProfile = <TError = ErrorType<ErrorEnvelope>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProfile>>, TError,{data: BodyType<ProfileUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -300,7 +303,7 @@ export const getDeleteProfileUrl = () => {
 }
 
 /**
- * @summary Delete the profile and all associated data (photos, generations, feedback)
+ * @summary Delete the active profile and all associated data (photos, generations, feedback)
  */
 export const deleteProfile = async ( options?: RequestInit): Promise<void> => {
 
@@ -349,7 +352,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteProfileMutationError = ErrorType<unknown>
 
     /**
- * @summary Delete the profile and all associated data (photos, generations, feedback)
+ * @summary Delete the active profile and all associated data (photos, generations, feedback)
  */
 export const useDeleteProfile = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProfile>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -360,6 +363,368 @@ export const useDeleteProfile = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteProfileMutationOptions(options));
+    }
+
+export const getListProfilesUrl = () => {
+
+
+
+
+  return `/api/profiles`
+}
+
+/**
+ * @summary List all profiles owned by the signed-in account
+ */
+export const listProfiles = async ( options?: RequestInit): Promise<Profile[]> => {
+
+  return customFetch<Profile[]>(getListProfilesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListProfilesQueryKey = () => {
+    return [
+    `/api/profiles`
+    ] as const;
+    }
+
+
+export const getListProfilesQueryOptions = <TData = Awaited<ReturnType<typeof listProfiles>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listProfiles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListProfilesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProfiles>>> = ({ signal }) => listProfiles({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listProfiles>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListProfilesQueryResult = NonNullable<Awaited<ReturnType<typeof listProfiles>>>
+export type ListProfilesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all profiles owned by the signed-in account
+ */
+
+export function useListProfiles<TData = Awaited<ReturnType<typeof listProfiles>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listProfiles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListProfilesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateProfileUrl = () => {
+
+
+
+
+  return `/api/profiles`
+}
+
+/**
+ * @summary Create a new profile for the signed-in account
+ */
+export const createProfile = async (profileInput: ProfileInput, options?: RequestInit): Promise<Profile> => {
+
+  return customFetch<Profile>(getCreateProfileUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(profileInput)
+  }
+);}
+
+
+
+
+
+export const getCreateProfileMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProfile>>, TError,{data: BodyType<ProfileInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createProfile>>, TError,{data: BodyType<ProfileInput>}, TContext> => {
+
+const mutationKey = ['createProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createProfile>>, {data: BodyType<ProfileInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateProfileMutationResult = NonNullable<Awaited<ReturnType<typeof createProfile>>>
+    export type CreateProfileMutationBody = BodyType<ProfileInput>
+    export type CreateProfileMutationError = ErrorType<ErrorEnvelope>
+
+    /**
+ * @summary Create a new profile for the signed-in account
+ */
+export const useCreateProfile = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProfile>>, TError,{data: BodyType<ProfileInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createProfile>>,
+        TError,
+        {data: BodyType<ProfileInput>},
+        TContext
+      > => {
+      return useMutation(getCreateProfileMutationOptions(options));
+    }
+
+export const getUpdateProfileByIdUrl = (id: number,) => {
+
+
+
+
+  return `/api/profiles/${id}`
+}
+
+/**
+ * @summary Rename or update a specific profile owned by the signed-in account
+ */
+export const updateProfileById = async (id: number,
+    profileUpdate: ProfileUpdate, options?: RequestInit): Promise<Profile> => {
+
+  return customFetch<Profile>(getUpdateProfileByIdUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(profileUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateProfileByIdMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProfileById>>, TError,{id: number;data: BodyType<ProfileUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateProfileById>>, TError,{id: number;data: BodyType<ProfileUpdate>}, TContext> => {
+
+const mutationKey = ['updateProfileById'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateProfileById>>, {id: number;data: BodyType<ProfileUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateProfileById(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateProfileByIdMutationResult = NonNullable<Awaited<ReturnType<typeof updateProfileById>>>
+    export type UpdateProfileByIdMutationBody = BodyType<ProfileUpdate>
+    export type UpdateProfileByIdMutationError = ErrorType<ErrorEnvelope>
+
+    /**
+ * @summary Rename or update a specific profile owned by the signed-in account
+ */
+export const useUpdateProfileById = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProfileById>>, TError,{id: number;data: BodyType<ProfileUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateProfileById>>,
+        TError,
+        {id: number;data: BodyType<ProfileUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateProfileByIdMutationOptions(options));
+    }
+
+export const getDeleteProfileByIdUrl = (id: number,) => {
+
+
+
+
+  return `/api/profiles/${id}`
+}
+
+/**
+ * @summary Delete a specific profile owned by the signed-in account
+ */
+export const deleteProfileById = async (id: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteProfileByIdUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteProfileByIdMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProfileById>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteProfileById>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteProfileById'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteProfileById>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteProfileById(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteProfileByIdMutationResult = NonNullable<Awaited<ReturnType<typeof deleteProfileById>>>
+
+    export type DeleteProfileByIdMutationError = ErrorType<ErrorEnvelope>
+
+    /**
+ * @summary Delete a specific profile owned by the signed-in account
+ */
+export const useDeleteProfileById = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProfileById>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteProfileById>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteProfileByIdMutationOptions(options));
+    }
+
+export const getActivateProfileUrl = (id: number,) => {
+
+
+
+
+  return `/api/profiles/${id}/activate`
+}
+
+/**
+ * @summary Set a specific profile as the account's active profile
+ */
+export const activateProfile = async (id: number, options?: RequestInit): Promise<Profile> => {
+
+  return customFetch<Profile>(getActivateProfileUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getActivateProfileMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activateProfile>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof activateProfile>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['activateProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof activateProfile>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  activateProfile(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActivateProfileMutationResult = NonNullable<Awaited<ReturnType<typeof activateProfile>>>
+
+    export type ActivateProfileMutationError = ErrorType<ErrorEnvelope>
+
+    /**
+ * @summary Set a specific profile as the account's active profile
+ */
+export const useActivateProfile = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activateProfile>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof activateProfile>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getActivateProfileMutationOptions(options));
     }
 
 export const getListReferencePhotosUrl = () => {
@@ -800,6 +1165,83 @@ export function useGetProduct<TData = Awaited<ReturnType<typeof getProduct>>, TE
 
 
 
+export const getListGenerationsUrl = () => {
+
+
+
+
+  return `/api/generations`
+}
+
+/**
+ * @summary List every generation (any status, saved or not) for the active profile, newest first
+ */
+export const listGenerations = async ( options?: RequestInit): Promise<GenerationHistoryItem[]> => {
+
+  return customFetch<GenerationHistoryItem[]>(getListGenerationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListGenerationsQueryKey = () => {
+    return [
+    `/api/generations`
+    ] as const;
+    }
+
+
+export const getListGenerationsQueryOptions = <TData = Awaited<ReturnType<typeof listGenerations>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listGenerations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListGenerationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGenerations>>> = ({ signal }) => listGenerations({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listGenerations>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListGenerationsQueryResult = NonNullable<Awaited<ReturnType<typeof listGenerations>>>
+export type ListGenerationsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List every generation (any status, saved or not) for the active profile, newest first
+ */
+
+export function useListGenerations<TData = Awaited<ReturnType<typeof listGenerations>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listGenerations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListGenerationsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getCreateGenerationUrl = () => {
 
 
@@ -1028,16 +1470,17 @@ export const getRegenerateGenerationUrl = (id: number,) => {
 }
 
 /**
- * @summary Create a fresh generation for the same product/image, bypassing the cache
+ * @summary Create a fresh generation for the same items, optionally with a different reference photo, bypassing the cache
  */
-export const regenerateGeneration = async (id: number, options?: RequestInit): Promise<TryOnGeneration> => {
+export const regenerateGeneration = async (id: number,
+    regenerateGenerationInput?: RegenerateGenerationInput, options?: RequestInit): Promise<TryOnGeneration> => {
 
   return customFetch<TryOnGeneration>(getRegenerateGenerationUrl(id),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(regenerateGenerationInput)
   }
 );}
 
@@ -1046,8 +1489,8 @@ export const regenerateGeneration = async (id: number, options?: RequestInit): P
 
 
 export const getRegenerateGenerationMutationOptions = <TError = ErrorType<ErrorEnvelope>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateGeneration>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof regenerateGeneration>>, TError,{id: number}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateGeneration>>, TError,{id: number;data?: BodyType<RegenerateGenerationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof regenerateGeneration>>, TError,{id: number;data?: BodyType<RegenerateGenerationInput>}, TContext> => {
 
 const mutationKey = ['regenerateGeneration'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -1059,10 +1502,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof regenerateGeneration>>, {id: number}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof regenerateGeneration>>, {id: number;data?: BodyType<RegenerateGenerationInput>}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  regenerateGeneration(id,requestOptions)
+          return  regenerateGeneration(id,data,requestOptions)
         }
 
 
@@ -1073,18 +1516,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RegenerateGenerationMutationResult = NonNullable<Awaited<ReturnType<typeof regenerateGeneration>>>
-
+    export type RegenerateGenerationMutationBody = BodyType<RegenerateGenerationInput> | undefined
     export type RegenerateGenerationMutationError = ErrorType<ErrorEnvelope>
 
     /**
- * @summary Create a fresh generation for the same product/image, bypassing the cache
+ * @summary Create a fresh generation for the same items, optionally with a different reference photo, bypassing the cache
  */
 export const useRegenerateGeneration = <TError = ErrorType<ErrorEnvelope>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateGeneration>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateGeneration>>, TError,{id: number;data?: BodyType<RegenerateGenerationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof regenerateGeneration>>,
         TError,
-        {id: number},
+        {id: number;data?: BodyType<RegenerateGenerationInput>},
         TContext
       > => {
       return useMutation(getRegenerateGenerationMutationOptions(options));

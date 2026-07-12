@@ -3,9 +3,13 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { productsTable } from "./products";
 import { referencePhotosTable } from "./referencePhotos";
+import { profilesTable } from "./profiles";
 
 export const generationsTable = pgTable("generations", {
   id: serial("id").primaryKey(),
+  profileId: integer("profile_id")
+    .notNull()
+    .references(() => profilesTable.id, { onDelete: "cascade" }),
   productId: integer("product_id")
     .notNull()
     .references(() => productsTable.id, { onDelete: "cascade" }),
@@ -16,6 +20,7 @@ export const generationsTable = pgTable("generations", {
   generatedImageUrl: text("generated_image_url"),
   providerId: text("provider_id").notNull().default("mock"),
   status: text("status").notNull().default("queued"), // queued | processing | completed | failed | cancelled
+  errorMessage: text("error_message"),
   cached: boolean("cached").notNull().default(false),
   saved: boolean("saved").notNull().default(false),
   quality: text("quality").notNull().default("preview"),

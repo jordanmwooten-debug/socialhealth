@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { generateComposite } from "@workspace/integrations-gemini-ai/image";
 import { ObjectStorageService } from "./objectStorage";
-import { fetchImageSafely } from "./productImportAdapter";
+import { fetchImageSafely, ProductImportError } from "./productImportAdapter";
 
 /**
  * Real AI try-on provider using Gemini's multimodal image model. Composites
@@ -102,6 +102,54 @@ const OUTPUT_INSTRUCTIONS =
   "The output must clearly be the same individual as image 1, not the model from image 2. " +
   "Output only the final composited photo, no text.";
 
+const ITEM_TYPE_LABEL: Record<ItemType, string> = {
+  garment: "garment",
+  bag: "bag",
+  accessory: "accessory",
+};
+
+/**
+ * Builds a single prompt describing every item in the outfit together, so
+ * one generateComposite call produces one image with all of them applied
+ * at once (rather than compositing items one at a time, which would lose
+ * earlier items on each subsequent pass).
+ */
+function buildMultiItemPrompt(itemTypes: ItemType[]): string {
+  const itemDescriptions = itemTypes
+    .map((type, i) => `IMAGE ${i + 2} is a retailer product photo of a ${ITEM_TYPE_LABEL[type]}`)
+    .join("; ");
+
+  const garmentCount = itemTypes.filter((t) => t === "garment").length;
+
+  const taskParts = itemTypes.map((type, i) => {
+    const imageRef = `image ${i + 2}`;
+    if (type === "garment") {
+      return `the garment extracted from ${imageRef} (matching its cut, color, pattern, and fabric drape, adapted naturally to the person's body)`;
+    }
+    if (type === "bag") {
+      return `the bag extracted from ${imageRef}, carried naturally the way it is designed to be carried (e.g. handheld, over the shoulder, or crossbody, matching its strap/handle style), resting believably against the body with correct scale, perspective, and shadows`;
+    }
+    return `the accessory extracted from ${imageRef} (for example on the head, eyes, ears, neck, wrist, hand, or waist, whichever fits the item), fitted naturally and at correct scale`;
+  });
+
+  return (
+    IDENTITY_PRESERVATION +
+    itemDescriptions +
+    ". You must ignore and discard any model shown in those product photos -- use only the items themselves. " +
+    "\n\nTask: generate one new photorealistic image showing the exact person from image 1 -- same face, " +
+    "identity, hairstyle, skin tone, body shape, and pose -- now wearing/carrying ALL of the following " +
+    "items together, combined into a single cohesive outfit: " +
+    taskParts.join("; ") +
+    ". " +
+    (garmentCount === 0
+      ? "Keep the person's existing clothing from image 1 completely unchanged aside from the added items. "
+      : "") +
+    "Combine every item coherently in one look -- do not omit, repeat, or ignore any of them, and do not " +
+    "show only one item. Keep image 1's background and camera framing. " +
+    OUTPUT_INSTRUCTIONS
+  );
+}
+
 const COMPOSITE_PROMPTS: Record<ItemType, string> = {
   garment:
     IDENTITY_PRESERVATION +
@@ -132,11 +180,35 @@ const COMPOSITE_PROMPTS: Record<ItemType, string> = {
     OUTPUT_INSTRUCTIONS,
 };
 
+/**
+ * Turns a caught error into a short, human-readable reason to show the
+ * customer alongside the "Try again" action. Falls back to a generic
+ * message for unrecognized failure shapes rather than leaking raw
+ * stack/library error text.
+ */
+function describeGenerationFailure(err: unknown): string {
+  if (err instanceof ProductImportError) {
+    return `We couldn't load the garment image: ${err.message}`;
+  }
+  if (err instanceof Error) {
+    const message = err.message.toLowerCase();
+    if (message.includes("timeout") || message.includes("timed out")) {
+      return "The AI image generator took too long to respond. Please try again.";
+    }
+    if (message.includes("safety") || message.includes("blocked") || message.includes("policy")) {
+      return "The AI generator declined to process this image pair. Try a different photo or product image.";
+    }
+    if (message.includes("rate limit") || message.includes("429")) {
+      return "The AI generator is temporarily busy. Please try again in a moment.";
+    }
+  }
+  return "The AI generator couldn't produce a result for this photo and product combination. Please try again, or use a clearer reference photo.";
+}
+
 export function runTryOnGeneration(
   generationId: number,
   referencePhotoObjectPath: string,
-  garmentImageUrl: string,
-  item: { productName: string; category: string | null },
+  items: { imageUrl: string; productName: string; category: string | null }[],
 ): void {
   void (async () => {
     try {
@@ -145,21 +217,23 @@ export function runTryOnGeneration(
         .set({ status: "processing" })
         .where(eq(generationsTable.id, generationId));
 
-      const [personImage, garmentImage] = await Promise.all([
+      const [personImage, ...itemImages] = await Promise.all([
         objectStorageService
           .downloadEntityBuffer(referencePhotoObjectPath)
           .then((r) => normalizeOrientation(r.buffer, r.contentType)),
-        fetchImageAsBase64(garmentImageUrl),
+        ...items.map((item) => fetchImageAsBase64(item.imageUrl)),
       ]);
 
-      const itemType = classifyItemType(item.productName, item.category);
+      const itemTypes = items.map((item) => classifyItemType(item.productName, item.category));
+
+      const prompt = itemTypes.length === 1 ? COMPOSITE_PROMPTS[itemTypes[0]] : buildMultiItemPrompt(itemTypes);
 
       const result = await generateComposite(
         [
           { data: personImage.data, mimeType: personImage.mimeType },
-          { data: garmentImage.data, mimeType: garmentImage.mimeType },
+          ...itemImages.map((img) => ({ data: img.data, mimeType: img.mimeType })),
         ],
-        COMPOSITE_PROMPTS[itemType],
+        prompt,
         "gemini-3-pro-image-preview",
       );
 
@@ -180,7 +254,7 @@ export function runTryOnGeneration(
       console.error("Try-on generation failed", err);
       await db
         .update(generationsTable)
-        .set({ status: "failed" })
+        .set({ status: "failed", errorMessage: describeGenerationFailure(err) })
         .where(eq(generationsTable.id, generationId));
     }
   })();

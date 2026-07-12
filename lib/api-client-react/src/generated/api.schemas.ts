@@ -11,6 +11,8 @@ export interface HealthStatus {
 
 export interface Profile {
   id: number;
+  name: string;
+  isActive: boolean;
   /** @nullable */
   firstName: string | null;
   /** @nullable */
@@ -33,6 +35,8 @@ export interface Profile {
 }
 
 export interface ProfileUpdate {
+  /** @minLength 1 */
+  name?: string;
   /** @nullable */
   firstName?: string | null;
   /** @nullable */
@@ -49,6 +53,11 @@ export interface ProfileUpdate {
   topSize?: string | null;
   /** @nullable */
   bottomSize?: string | null;
+}
+
+export interface ProfileInput {
+  /** @minLength 1 */
+  name?: string;
 }
 
 export interface ReferencePhoto {
@@ -113,6 +122,17 @@ export interface ManualProductInput {
   canonicalUrl?: string | null;
 }
 
+/**
+ * One product/image that is part of a (possibly multi-item) look.
+ */
+export interface GenerationItemSummary {
+  productId: number;
+  productName: string;
+  retailerName: string;
+  canonicalUrl: string;
+  imageUrl: string;
+}
+
 export type TryOnGenerationStatus = typeof TryOnGenerationStatus[keyof typeof TryOnGenerationStatus];
 
 
@@ -126,17 +146,66 @@ export const TryOnGenerationStatus = {
 
 export interface TryOnGeneration {
   id: number;
+  profileId: number;
+  /** The primary (first) item's product id. Kept for backward compatibility -- see `items` for the full outfit. */
   productId: number;
+  /** The primary (first) item's image url. Kept for backward compatibility -- see `items` for the full outfit. */
   originalImageUrl: string;
+  /**
+     * The reference photo (person photo) this generation was composited onto.
+     * @nullable
+     */
+  referencePhotoId: number | null;
   /** @nullable */
   generatedImageUrl: string | null;
   providerId: string;
   status: TryOnGenerationStatus;
+  /** @nullable */
+  errorMessage: string | null;
   cached: boolean;
   saved: boolean;
   quality: string;
+  /** Every product/image that is part of this look (length 1 for a single-item try-on). */
+  items: GenerationItemSummary[];
   createdAt: string;
   updatedAt: string;
+}
+
+export type GenerationHistoryItemStatus = typeof GenerationHistoryItemStatus[keyof typeof GenerationHistoryItemStatus];
+
+
+export const GenerationHistoryItemStatus = {
+  queued: 'queued',
+  processing: 'processing',
+  completed: 'completed',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface GenerationHistoryItem {
+  id: number;
+  /** The primary (first) item's product id. Kept for backward compatibility -- see `items` for the full outfit. */
+  productId: number;
+  productName: string;
+  retailerName: string;
+  canonicalUrl: string;
+  originalImageUrl: string;
+  /** @nullable */
+  generatedImageUrl: string | null;
+  status: GenerationHistoryItemStatus;
+  /** @nullable */
+  errorMessage: string | null;
+  saved: boolean;
+  quality: string;
+  /** Every product/image that is part of this look (length 1 for a single-item try-on). */
+  items: GenerationItemSummary[];
+  createdAt: string;
+}
+
+export interface GenerationItemInput {
+  productId: number;
+  /** @minLength 1 */
+  imageUrl: string;
 }
 
 export type GenerationInputQuality = typeof GenerationInputQuality[keyof typeof GenerationInputQuality];
@@ -148,15 +217,20 @@ export const GenerationInputQuality = {
 } as const;
 
 export interface GenerationInput {
-  productId: number;
-  /** @minLength 1 */
-  imageUrl: string;
+  /** @minItems 1 */
+  items: GenerationItemInput[];
   referencePhotoId: number;
   quality?: GenerationInputQuality;
 }
 
+export interface RegenerateGenerationInput {
+  /** If provided, re-run the generation with this reference photo instead of the original one. */
+  referencePhotoId?: number;
+}
+
 export interface SavedLook {
   id: number;
+  /** The primary (first) item's product id. Kept for backward compatibility -- see `items` for the full outfit. */
   productId: number;
   productName: string;
   retailerName: string;
@@ -164,6 +238,8 @@ export interface SavedLook {
   originalImageUrl: string;
   /** @nullable */
   generatedImageUrl: string | null;
+  /** Every product/image that is part of this look (length 1 for a single-item try-on). */
+  items: GenerationItemSummary[];
   createdAt: string;
 }
 

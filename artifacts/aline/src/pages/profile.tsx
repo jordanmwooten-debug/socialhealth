@@ -6,17 +6,228 @@ import {
   useCreateReferencePhoto,
   useDeleteReferencePhoto,
   useRequestUploadUrl,
+  useListProfiles,
+  useCreateProfile,
+  useUpdateProfileById,
+  useDeleteProfileById,
+  useActivateProfile,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { getGetProfileQueryKey, getListReferencePhotosQueryKey } from "@workspace/api-client-react";
+import {
+  getGetProfileQueryKey,
+  getListReferencePhotosQueryKey,
+  getListProfilesQueryKey,
+  getListGenerationsQueryKey,
+  getListSavedLooksQueryKey,
+} from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StorageImage } from "@/components/storage-image";
-import { Plus, X, UploadCloud, Loader2, Camera } from "lucide-react";
+import { Plus, X, UploadCloud, Loader2, Camera, Check, Pencil, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+
+function invalidateProfileScopedQueries(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: getListProfilesQueryKey() });
+  queryClient.invalidateQueries({ queryKey: getGetProfileQueryKey() });
+  queryClient.invalidateQueries({ queryKey: getListReferencePhotosQueryKey() });
+  queryClient.invalidateQueries({ queryKey: getListGenerationsQueryKey() });
+  queryClient.invalidateQueries({ queryKey: getListSavedLooksQueryKey() });
+}
+
+function ProfilesManager() {
+  const { data: profiles = [], isLoading } = useListProfiles();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const createProfile = useCreateProfile();
+  const updateProfileById = useUpdateProfileById();
+  const deleteProfileById = useDeleteProfileById();
+  const activateProfile = useActivateProfile();
+
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [newProfileName, setNewProfileName] = useState("");
+  const [renamingId, setRenamingId] = useState<number | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const afterMutation = (message: string) => {
+    invalidateProfileScopedQueries(queryClient);
+    toast({ title: message });
+  };
+
+  const handleCreate = () => {
+    createProfile.mutate(
+      { data: { name: newProfileName.trim() || undefined } },
+      {
+        onSuccess: () => {
+          afterMutation("Profile created");
+          setIsCreateOpen(false);
+          setNewProfileName("");
+        },
+        onError: () => toast({ title: "Error", description: "Could not create profile.", variant: "destructive" }),
+      },
+    );
+  };
+
+  const startRename = (id: number, currentName: string) => {
+    setRenamingId(id);
+    setRenameValue(currentName);
+  };
+
+  const handleRename = () => {
+    if (renamingId === null || !renameValue.trim()) return;
+    updateProfileById.mutate(
+      { id: renamingId, data: { name: renameValue.trim() } },
+      {
+        onSuccess: () => {
+          afterMutation("Profile renamed");
+          setRenamingId(null);
+        },
+        onError: () => toast({ title: "Error", description: "Could not rename profile.", variant: "destructive" }),
+      },
+    );
+  };
+
+  const handleActivate = (id: number) => {
+    activateProfile.mutate(
+      { id },
+      {
+        onSuccess: () => afterMutation("Switched profile"),
+        onError: () => toast({ title: "Error", description: "Could not switch profiles.", variant: "destructive" }),
+      },
+    );
+  };
+
+  const handleDelete = () => {
+    if (deletingId === null) return;
+    deleteProfileById.mutate(
+      { id: deletingId },
+      {
+        onSuccess: () => {
+          afterMutation("Profile deleted");
+          setDeletingId(null);
+        },
+        onError: () => toast({ title: "Error", description: "Could not delete profile.", variant: "destructive" }),
+      },
+    );
+  };
+
+  return (
+    <Card className="rounded-none shadow-none border-border/60 bg-white/50 backdrop-blur-sm">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0">
+        <div>
+          <CardTitle className="font-serif text-2xl font-normal">Profiles</CardTitle>
+          <CardDescription className="font-light">Manage who this account tries garments on for.</CardDescription>
+        </div>
+        <Button size="sm" variant="outline" className="rounded-none border-border/80" onClick={() => setIsCreateOpen(true)}>
+          <Plus className="w-4 h-4 mr-2" /> New
+        </Button>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {isLoading ? (
+          <div className="h-10 bg-muted animate-pulse" />
+        ) : (
+          profiles.map((p) => (
+            <div
+              key={p.id}
+              className={`flex items-center justify-between gap-3 px-4 py-3 border ${p.isActive ? "border-primary bg-primary/5" : "border-border/50 bg-white"}`}
+            >
+              {renamingId === p.id ? (
+                <div className="flex items-center gap-2 flex-1">
+                  <Input
+                    value={renameValue}
+                    onChange={(e) => setRenameValue(e.target.value)}
+                    className="rounded-none h-9 bg-white"
+                    autoFocus
+                    onKeyDown={(e) => e.key === "Enter" && handleRename()}
+                  />
+                  <Button size="sm" className="rounded-none h-9" onClick={handleRename} disabled={updateProfileById.isPending}>
+                    Save
+                  </Button>
+                  <Button size="sm" variant="ghost" className="rounded-none h-9" onClick={() => setRenamingId(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <button
+                    className="flex items-center gap-2 flex-1 text-left"
+                    onClick={() => !p.isActive && handleActivate(p.id)}
+                  >
+                    {p.isActive ? <Check className="w-4 h-4 text-primary shrink-0" /> : <span className="w-4 shrink-0" />}
+                    <span className="font-medium">{p.name}</span>
+                    {p.isActive && <span className="text-[10px] uppercase tracking-wider text-primary">Active</span>}
+                  </button>
+                  <div className="flex items-center gap-1">
+                    <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => startRename(p.id, p.name)}>
+                      <Pencil className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 text-destructive hover:text-destructive"
+                      onClick={() => setDeletingId(p.id)}
+                      disabled={profiles.length <= 1}
+                      title={profiles.length <= 1 ? "You need at least one profile" : "Delete profile"}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+          ))
+        )}
+      </CardContent>
+
+      <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+        <DialogContent className="rounded-none border-border/80 sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-xl">New Profile</DialogTitle>
+          </DialogHeader>
+          <Input
+            value={newProfileName}
+            onChange={(e) => setNewProfileName(e.target.value)}
+            placeholder="e.g. Mom, Work, Everyday"
+            className="rounded-none bg-white"
+            autoFocus
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsCreateOpen(false)} className="rounded-none">
+              Cancel
+            </Button>
+            <Button onClick={handleCreate} disabled={createProfile.isPending} className="rounded-none bg-primary hover:bg-primary/90">
+              {createProfile.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deletingId !== null} onOpenChange={(open) => !open && setDeletingId(null)}>
+        <DialogContent className="rounded-none border-border/80 sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-xl">Delete this profile?</DialogTitle>
+            <p className="text-sm text-muted-foreground font-light pt-2">
+              This permanently deletes its measurements, reference photos, and generation history. This cannot be undone.
+            </p>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeletingId(null)} className="rounded-none">
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={deleteProfileById.isPending} className="rounded-none">
+              {deleteProfileById.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Delete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Card>
+  );
+}
 
 export default function Profile() {
   const { data: profile, isLoading: isProfileLoading } = useGetProfile();
@@ -131,6 +342,8 @@ export default function Profile() {
         
         {/* Measurements Form */}
         <div className="lg:col-span-5 space-y-8">
+          <ProfilesManager />
+
           <Card className="rounded-none shadow-none border-border/60 bg-white/50 backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="font-serif text-2xl font-normal">Measurements</CardTitle>

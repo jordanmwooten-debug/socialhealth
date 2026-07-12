@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
-import { db, profilesTable, referencePhotosTable } from "@workspace/db";
+import { and, eq } from "drizzle-orm";
+import { db, referencePhotosTable, profilesTable } from "@workspace/db";
 import {
   UpdateProfileBody,
   UpdateProfileResponse,
@@ -10,13 +10,22 @@ import {
   ListReferencePhotosResponse,
   DeleteReferencePhotoParams,
 } from "@workspace/api-zod";
-import { getOrCreateProfile, toProfileResponse } from "../lib/profileService";
+import {
+  getOrCreateActiveProfile,
+  updateProfile,
+  deleteProfile,
+  toProfileResponse,
+  getActiveProfileId,
+} from "../lib/profileService";
+import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
 
-router.get("/profile", async (_req, res): Promise<void> => {
-  const profile = await getOrCreateProfile();
-  res.json(GetProfileResponse.parse(await toProfileResponse(profile)));
+router.use(requireAuth);
+
+router.get("/profile", async (req, res): Promise<void> => {
+  const profile = await getOrCreateActiveProfile(req.userId!);
+  res.json(GetProfileResponse.parse(await toProfileResponse(profile, profile.id)));
 });
 
 router.patch("/profile", async (req, res): Promise<void> => {
@@ -26,27 +35,20 @@ router.patch("/profile", async (req, res): Promise<void> => {
     return;
   }
 
-  const profile = await getOrCreateProfile();
-  const [updated] = await db
-    .update(profilesTable)
-    .set({
-      ...parsed.data,
-      profileVersion: profile.profileVersion + 1,
-    })
-    .where(eq(profilesTable.id, profile.id))
-    .returning();
+  const profile = await getOrCreateActiveProfile(req.userId!);
+  const updated = await updateProfile(req.userId!, profile.id, parsed.data);
 
-  res.json(UpdateProfileResponse.parse(await toProfileResponse(updated)));
+  res.json(UpdateProfileResponse.parse(await toProfileResponse(updated, updated.id)));
 });
 
-router.delete("/profile", async (_req, res): Promise<void> => {
-  const profile = await getOrCreateProfile();
-  await db.delete(profilesTable).where(eq(profilesTable.id, profile.id));
+router.delete("/profile", async (req, res): Promise<void> => {
+  const profile = await getOrCreateActiveProfile(req.userId!);
+  await deleteProfile(req.userId!, profile.id);
   res.sendStatus(204);
 });
 
-router.get("/profile/photos", async (_req, res): Promise<void> => {
-  const profile = await getOrCreateProfile();
+router.get("/profile/photos", async (req, res): Promise<void> => {
+  const profile = await getOrCreateActiveProfile(req.userId!);
   const photos = await db
     .select()
     .from(referencePhotosTable)
@@ -63,7 +65,7 @@ router.post("/profile/photos", async (req, res): Promise<void> => {
     return;
   }
 
-  const profile = await getOrCreateProfile();
+  const profile = await getOrCreateActiveProfile(req.userId!);
   const [photo] = await db
     .insert(referencePhotosTable)
     .values({
@@ -88,9 +90,16 @@ router.delete("/profile/photos/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  const activeProfileId = await getActiveProfileId(req.userId!);
+
   const [photo] = await db
     .delete(referencePhotosTable)
-    .where(eq(referencePhotosTable.id, params.data.id))
+    .where(
+      and(
+        eq(referencePhotosTable.id, params.data.id),
+        eq(referencePhotosTable.profileId, activeProfileId),
+      ),
+    )
     .returning();
 
   if (!photo) {

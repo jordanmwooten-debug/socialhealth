@@ -1,11 +1,8 @@
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { useListSavedLooks } from "@workspace/api-client-react";
 import { ArrowRight, Sparkles } from "lucide-react";
 
 export default function Home() {
-  const { data: looks = [] } = useListSavedLooks();
-
   return (
     <div className="flex flex-col w-full">
       {/* Hero Section */}
@@ -33,13 +30,13 @@ export default function Home() {
           
           <div className="flex flex-col sm:flex-row items-center gap-4 pt-8">
             <Button asChild size="lg" className="h-14 px-8 text-base font-normal tracking-wide bg-primary hover:bg-primary/90 rounded-none w-full sm:w-auto">
-              <Link href="/try-on">
+              <Link href="/sign-up">
                 Start Trying On <ArrowRight className="ml-2 w-4 h-4" />
               </Link>
             </Button>
             <Button asChild size="lg" variant="outline" className="h-14 px-8 text-base font-normal tracking-wide rounded-none w-full sm:w-auto border-border/80 hover:bg-muted">
-              <Link href="/profile">
-                Set up Profile
+              <Link href="/sign-in">
+                Sign In
               </Link>
             </Button>
           </div>
@@ -73,39 +70,6 @@ export default function Home() {
           </div>
         </div>
       </section>
-
-      {/* Saved Looks Preview */}
-      {looks && looks.length > 0 && (
-        <section className="py-24 bg-muted/30 border-t border-border/40">
-          <div className="container px-4 md:px-8 mx-auto max-w-6xl">
-            <div className="flex items-end justify-between mb-12">
-              <div>
-                <h2 className="text-3xl font-serif text-primary mb-2">Your Wardrobe</h2>
-                <p className="text-muted-foreground font-light">Recent pieces you've tried on.</p>
-              </div>
-              <Button asChild variant="ghost" className="font-normal hover:bg-transparent hover:text-primary">
-                <Link href="/looks">View all looks <ArrowRight className="ml-2 w-4 h-4" /></Link>
-              </Button>
-            </div>
-            
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
-              {looks.slice(0, 4).map((look, i) => (
-                <Link key={look.id} href={`/looks`} className="group block cursor-pointer">
-                  <div className="aspect-[3/4] relative overflow-hidden bg-muted mb-4">
-                    {look.generatedImageUrl ? (
-                      <img src={look.generatedImageUrl} alt={look.productName} className="object-cover w-full h-full transition-transform duration-700 group-hover:scale-105" />
-                    ) : (
-                      <img src={look.originalImageUrl} alt={look.productName} className="object-cover w-full h-full transition-transform duration-700 group-hover:scale-105 opacity-80" />
-                    )}
-                  </div>
-                  <h4 className="text-sm font-medium line-clamp-1 group-hover:text-primary transition-colors">{look.productName}</h4>
-                  <p className="text-xs text-muted-foreground">{look.retailerName}</p>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
     </div>
   );
 }

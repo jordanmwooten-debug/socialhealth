@@ -1,1 +1,3 @@
 - [Gemini image compositing for identity-preserving tasks](gemini-image-compositing.md) — flash-image ignores reference photos and copies the other input image's person instead; use the pro model.
+- [Clerk homepage gating](clerk-homepage-gating.md) — even when a task says "gate the whole app", keep `/` public per Clerk's canonical rule; gate only functional pages.
+- [Testing multi-account isolation without browser UI](e2e-account-isolation-testing.md) — Clerk Backend API can mint short-lived session JWTs for curl-based cross-account isolation tests.

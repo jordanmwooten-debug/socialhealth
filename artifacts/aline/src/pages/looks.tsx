@@ -100,14 +100,36 @@ export default function Looks() {
               </div>
               
               <div className="px-1">
-                <h3 className="font-medium text-sm leading-tight mb-1 text-primary group-hover:text-black transition-colors">{look.productName}</h3>
-                <p className="text-xs text-muted-foreground font-light tracking-wide uppercase">{look.retailerName}</p>
-                <div className="mt-3 flex items-center gap-2">
-                  <div className="w-6 h-8 bg-muted overflow-hidden border border-border/50 shrink-0">
-                     <img src={look.originalImageUrl} className="w-full h-full object-cover opacity-80" />
-                  </div>
-                  <span className="text-[10px] text-muted-foreground/60 uppercase tracking-wider">Original Item</span>
-                </div>
+                {look.items.length > 1 ? (
+                  <>
+                    <h3 className="font-medium text-sm leading-tight mb-1 text-primary group-hover:text-black transition-colors">
+                      The Look ({look.items.length} items)
+                    </h3>
+                    <div className="mt-2 space-y-1.5">
+                      {look.items.map((item) => (
+                        <div key={item.productId} className="flex items-center gap-2">
+                          <div className="w-6 h-8 bg-muted overflow-hidden border border-border/50 shrink-0">
+                            <img src={item.imageUrl} className="w-full h-full object-cover opacity-80" />
+                          </div>
+                          <span className="text-[10px] text-muted-foreground/70 uppercase tracking-wider line-clamp-1">
+                            {item.productName}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="font-medium text-sm leading-tight mb-1 text-primary group-hover:text-black transition-colors">{look.productName}</h3>
+                    <p className="text-xs text-muted-foreground font-light tracking-wide uppercase">{look.retailerName}</p>
+                    <div className="mt-3 flex items-center gap-2">
+                      <div className="w-6 h-8 bg-muted overflow-hidden border border-border/50 shrink-0">
+                         <img src={look.originalImageUrl} className="w-full h-full object-cover opacity-80" />
+                      </div>
+                      <span className="text-[10px] text-muted-foreground/60 uppercase tracking-wider">Original Item</span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           ))}

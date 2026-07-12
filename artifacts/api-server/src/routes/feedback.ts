@@ -1,9 +1,13 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, feedbackTable, generationsTable } from "@workspace/db";
 import { CreateFeedbackBody, CreateFeedbackResponse } from "@workspace/api-zod";
+import { requireAuth } from "../middlewares/requireAuth";
+import { getActiveProfileId } from "../lib/profileService";
 
 const router: IRouter = Router();
+
+router.use(requireAuth);
 
 router.post("/feedback", async (req, res): Promise<void> => {
   const parsed = CreateFeedbackBody.safeParse(req.body);
@@ -12,10 +16,17 @@ router.post("/feedback", async (req, res): Promise<void> => {
     return;
   }
 
+  const activeProfileId = await getActiveProfileId(req.userId!);
+
   const [generation] = await db
     .select()
     .from(generationsTable)
-    .where(eq(generationsTable.id, parsed.data.generationId));
+    .where(
+      and(
+        eq(generationsTable.id, parsed.data.generationId),
+        eq(generationsTable.profileId, activeProfileId),
+      ),
+    );
 
   if (!generation) {
     res.status(400).json({ error: "Generation not found" });

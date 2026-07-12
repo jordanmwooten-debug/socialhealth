@@ -17,6 +17,7 @@ Aline is an AI virtual try-on shopping companion: paste a product link from almo
 - pnpm workspaces, Node.js 24, TypeScript 5.9
 - Frontend: React + Vite (`artifacts/aline`), wouter routing, TanStack Query via Orval-generated hooks
 - API: Express 5 (`artifacts/api-server`)
+- Auth: Clerk (`@clerk/react` on the frontend, `@clerk/express` middleware on the API)
 - DB: PostgreSQL + Drizzle ORM
 - Object storage: GCS-backed presigned uploads (`@workspace/object-storage-web`, `lib/object-storage-web`)
 - Validation: Zod (`zod/v4`), `drizzle-zod`
@@ -25,15 +26,19 @@ Aline is an AI virtual try-on shopping companion: paste a product link from almo
 ## Where things live
 
 - OpenAPI contract: `lib/api-spec/openapi.yaml` (source of truth for all endpoints/schemas — edit here, then run codegen)
-- DB schema: `lib/db/src/schema/` — `profiles`, `referencePhotos`, `products`, `generations`, `feedback`, `usageEvents`
-- API routes: `artifacts/api-server/src/routes/` (`profile.ts`, `products.ts`, `generations.ts`, `feedback.ts`, `storage.ts`)
+- DB schema: `lib/db/src/schema/` — `users`, `profiles`, `referencePhotos`, `products`, `generations`, `feedback`, `usageEvents`
+- API routes: `artifacts/api-server/src/routes/` (`profile.ts` incl. `profiles` CRUD, `products.ts`, `generations.ts`, `feedback.ts`, `storage.ts`)
 - Generic product import/scraping (any retailer): `artifacts/api-server/src/lib/productImportAdapter.ts`
 - Real AI try-on provider (Gemini image compositing): `artifacts/api-server/src/lib/tryOnProvider.ts`, SDK client at `lib/integrations-gemini-ai/`
-- Frontend pages: `artifacts/aline/src/pages/` (Home, Profile, TryOn, Looks)
+- Frontend pages: `artifacts/aline/src/pages/` (Home, Profile, TryOn, Looks, History)
+- Auth wiring: `artifacts/aline/src/App.tsx` (ClerkProvider, sign-in/up routes, route gating), `artifacts/aline/src/components/layout.tsx` (nav + profile switcher), `artifacts/aline/src/components/profile-switcher.tsx`
 
 ## Architecture decisions
 
-- **No login/auth in this MVP.** There is a single implicit "demo" profile (`GET /profile` auto-creates row id 1). This also means the object storage upload endpoint (`POST /storage/uploads/request-url`) is intentionally left open rather than gated behind `req.isAuthenticated()`, deviating from the object-storage skill's default recommendation. Acceptable for a single-user demo; would need real auth + ACLs before supporting multiple real users.
+- **Real accounts via Clerk, with multiple try-on profiles per account.** Every account has one or more "profiles" (e.g. self, partner, kid) that own their own measurements, reference photos, generations, and saved looks. Exactly one profile per account is "active" at a time (`users.activeProfileId`, no FK constraint to avoid circular table creation between `users` and `profiles` — enforced in application code instead); all data-fetching routes implicitly scope to the caller's active profile, so switching the active profile is enough to change what the whole app shows without touching route params.
+- **Public homepage, gated app.** `/` is a public marketing page (no data fetching) shown to signed-out visitors, per Clerk's canonical "don't gate the homepage" guidance — signed-in visitors are redirected straight to `/try-on`. Every functional page (`/profile`, `/try-on`, `/looks`, `/history`) is wrapped in a `Protected` component that redirects signed-out users to `/sign-in`.
+- **Cross-account isolation** is enforced at the query layer (every `WHERE` includes the caller's active `profileId`, itself derived from the authenticated `userId`) — verified end-to-end with two separate accounts sharing zero profiles/photos/generations/looks, including 404s (not leaks) when one account's token is used against another account's resource IDs.
+- **History vs. Looks**: `GET /generations` (History page) lists every generation attempt for the active profile regardless of status or save state; `GET /looks` (Looks page) is the existing saved-only view, now implicitly scoped to whichever profile is active. Both share the same underlying `generations` table; "saved" is still just a boolean column.
 - **Real AI compositing via Gemini.** "Show on Me" calls Gemini's `gemini-3-pro-image-preview` ("nano banana pro") multimodal image model with two inputs — the user's reference photo (from object storage) and the garment's product photo (fetched from its retailer CDN URL) — and a prompt instructing it to composite the garment onto the person while preserving their identity. The result is uploaded back to object storage using the same `/objects/uploads/<uuid>` convention as reference photos, so the frontend renders it with the same `StorageImage` component. Provider id: `gemini-nanobanana-v1`. Uses Replit AI Integrations (billed to AI credits), no user-provided API key.
 - **Generation requires both a garment image and a reference photo.** `POST /generations` takes `imageUrl` (garment/product photo) and `referencePhotoId` (FK to `reference_photos`) — both are needed to know who to composite onto. An earlier version only sent the garment image and silently ignored the selected reference photo, which was the root cause of "the preview doesn't show me" — the mock provider had made this omission invisible.
 - **Saved looks are a boolean flag**, not a separate table — a `generations.saved` column, to avoid schema duplication. `GET /looks` filters generations where `saved = true`.
@@ -43,14 +48,16 @@ Aline is an AI virtual try-on shopping companion: paste a product link from almo
 
 ## Product
 
-- Home: explains "Show on Me" and surfaces recently saved looks
-- Profile: measurements + reference photo upload/management (direct-to-object-storage)
-- Try-On: paste a product link from any retailer (or fill a manual fallback form), pick a reference photo, generate and view a labeled preview result, save or regenerate, leave categorized feedback
-- Looks: grid of saved try-on results, with a clear-all action
+- Home: public marketing page explaining "Show on Me"; redirects signed-in visitors to Try-On
+- Sign in / Sign up: Clerk-hosted auth flows, styled to match the app
+- Profile: create/rename/switch/delete try-on profiles, plus measurements + reference photo upload/management for the active profile
+- Try-On: paste a product link from any retailer (or fill a manual fallback form), pick a reference photo, generate and view a labeled preview result, save or regenerate, leave categorized feedback; failures show the specific reason and a working Retry
+- History: every generation attempt for the active profile (queued/processing/completed/failed/cancelled), with retry and shop-again actions
+- Looks: grid of saved try-on results for the active profile, with a clear-all action
 
 ## Known MVP limitations (intentionally scoped out for v1)
 
-- No user accounts/login — single shared demo profile
+- No payments, no cross-account profile sharing, no mobile/Expo app
 - No Chrome extension, no automated test suite. Product import is generic (any retailer) but relies on the target page publishing JSON-LD/OpenGraph product data — sites without it, or with strong anti-bot protection, require the manual entry fallback
 - Real AI compositing quality varies by garment/photo pair; occasional artifacts are expected and surfaced honestly in the UI ("AI Preview" label + disclaimer text)
 

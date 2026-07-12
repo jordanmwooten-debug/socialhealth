@@ -7,6 +7,8 @@
  */
 
 export interface ProfileUpdate {
+  /** @minLength 1 */
+  name?: string;
   /** @nullable */
   firstName?: string | null;
   /** @nullable */

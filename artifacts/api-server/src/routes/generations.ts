@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { and, desc, eq } from "drizzle-orm";
-import { db, generationsTable, productsTable, referencePhotosTable } from "@workspace/db";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { db, generationsTable, generationItemsTable, productsTable, referencePhotosTable } from "@workspace/db";
 import {
   CreateGenerationBody,
   CreateGenerationResponse,
@@ -8,59 +8,181 @@ import {
   GetGenerationResponse,
   DeleteGenerationParams,
   RegenerateGenerationParams,
+  RegenerateGenerationBody,
   RegenerateGenerationResponse,
   CancelGenerationParams,
   CancelGenerationResponse,
   SaveGenerationParams,
   SaveGenerationResponse,
   ListSavedLooksResponse,
+  ListGenerationsResponse,
 } from "@workspace/api-zod";
-import { getOrCreateProfile, recordGenerationUsage } from "../lib/profileService";
+import { getOrCreateActiveProfile, getActiveProfileId, recordGenerationUsage } from "../lib/profileService";
 import { TRY_ON_PROVIDER_ID, runTryOnGeneration } from "../lib/tryOnProvider";
+import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
 
+router.use(requireAuth);
+
+type ItemInput = { productId: number; imageUrl: string };
+
+/** Loads generation items + their product info, ordered by position, for one or more generations. */
+async function loadItemsByGenerationId(generationIds: number[]) {
+  if (generationIds.length === 0) return new Map<number, ReturnType<typeof toItemSummary>[]>();
+
+  const rows = await db
+    .select({
+      generationId: generationItemsTable.generationId,
+      productId: generationItemsTable.productId,
+      imageUrl: generationItemsTable.imageUrl,
+      productName: productsTable.productName,
+      retailerName: productsTable.retailerName,
+      canonicalUrl: productsTable.canonicalUrl,
+    })
+    .from(generationItemsTable)
+    .innerJoin(productsTable, eq(generationItemsTable.productId, productsTable.id))
+    .where(inArray(generationItemsTable.generationId, generationIds))
+    .orderBy(asc(generationItemsTable.position), asc(generationItemsTable.id));
+
+  const byGeneration = new Map<number, ReturnType<typeof toItemSummary>[]>();
+  for (const row of rows) {
+    const list = byGeneration.get(row.generationId) ?? [];
+    list.push(toItemSummary(row));
+    byGeneration.set(row.generationId, list);
+  }
+  return byGeneration;
+}
+
+function toItemSummary(row: {
+  productId: number;
+  imageUrl: string;
+  productName: string;
+  retailerName: string;
+  canonicalUrl: string;
+}) {
+  return {
+    productId: row.productId,
+    imageUrl: row.imageUrl,
+    productName: row.productName,
+    retailerName: row.retailerName,
+    canonicalUrl: row.canonicalUrl,
+  };
+}
+
+async function withItems<T extends { id: number }>(generation: T) {
+  const items = await loadItemsByGenerationId([generation.id]);
+  return { ...generation, items: items.get(generation.id) ?? [] };
+}
+
+async function withItemsMany<T extends { id: number }>(generations: T[]) {
+  const itemsByGeneration = await loadItemsByGenerationId(generations.map((g) => g.id));
+  return generations.map((g) => ({ ...g, items: itemsByGeneration.get(g.id) ?? [] }));
+}
+
 async function startGeneration(
-  productId: number,
-  imageUrl: string,
+  profileId: number,
+  items: ItemInput[],
   referencePhotoId: number,
   quality: "preview" | "high",
 ) {
-  const [product] = await db.select().from(productsTable).where(eq(productsTable.id, productId));
-  if (!product) {
-    return { error: "Product not found" as const };
+  const productIds = items.map((i) => i.productId);
+  const products = await db.select().from(productsTable).where(inArray(productsTable.id, productIds));
+  const productsById = new Map(products.map((p) => [p.id, p]));
+  for (const item of items) {
+    if (!productsById.has(item.productId)) {
+      return { error: "Product not found" as const };
+    }
   }
 
   const [referencePhoto] = await db
     .select()
     .from(referencePhotosTable)
-    .where(eq(referencePhotosTable.id, referencePhotoId));
+    .where(and(eq(referencePhotosTable.id, referencePhotoId), eq(referencePhotosTable.profileId, profileId)));
   if (!referencePhoto) {
     return { error: "Reference photo not found" as const };
   }
 
-  const profile = await getOrCreateProfile();
+  const primary = items[0];
 
   const [generation] = await db
     .insert(generationsTable)
     .values({
-      productId,
+      profileId,
+      productId: primary.productId,
       referencePhotoId,
-      originalImageUrl: imageUrl,
+      originalImageUrl: primary.imageUrl,
       providerId: TRY_ON_PROVIDER_ID,
       status: "queued",
+      errorMessage: null,
       quality,
     })
     .returning();
 
-  await recordGenerationUsage(profile.id);
+  await db.insert(generationItemsTable).values(
+    items.map((item, position) => ({
+      generationId: generation.id,
+      productId: item.productId,
+      imageUrl: item.imageUrl,
+      position,
+    })),
+  );
 
-  runTryOnGeneration(generation.id, referencePhoto.objectPath, imageUrl, {
-    productName: product.productName,
-    category: product.category,
-  });
+  await recordGenerationUsage(profileId);
 
-  return { generation };
+  runTryOnGeneration(
+    generation.id,
+    referencePhoto.objectPath,
+    items.map((item) => {
+      const product = productsById.get(item.productId)!;
+      return { imageUrl: item.imageUrl, productName: product.productName, category: product.category };
+    }),
+  );
+
+  return { generation: await withItems(generation) };
+}
+
+/**
+ * Finds a completed generation for the same profile/reference photo/quality
+ * whose item set (product + image pairs) exactly matches the requested
+ * items, ignoring order. Used to serve a cached result instead of
+ * re-running the AI provider for an identical request.
+ */
+async function findMatchingCompletedGeneration(profileId: number, referencePhotoId: number, quality: string, items: ItemInput[]) {
+  const candidates = await db
+    .select()
+    .from(generationsTable)
+    .where(
+      and(
+        eq(generationsTable.profileId, profileId),
+        eq(generationsTable.referencePhotoId, referencePhotoId),
+        eq(generationsTable.quality, quality),
+        eq(generationsTable.status, "completed"),
+      ),
+    )
+    .orderBy(desc(generationsTable.createdAt));
+
+  if (candidates.length === 0) return undefined;
+
+  const requestedKey = items
+    .map((i) => `${i.productId}::${i.imageUrl}`)
+    .sort()
+    .join("|");
+
+  const itemsByGeneration = await loadItemsByGenerationId(candidates.map((c) => c.id));
+
+  for (const candidate of candidates) {
+    const candidateItems = itemsByGeneration.get(candidate.id) ?? [];
+    if (candidateItems.length !== items.length) continue;
+    const candidateKey = candidateItems
+      .map((i) => `${i.productId}::${i.imageUrl}`)
+      .sort()
+      .join("|");
+    if (candidateKey === requestedKey) {
+      return { ...candidate, items: candidateItems };
+    }
+  }
+  return undefined;
 }
 
 router.post("/generations", async (req, res): Promise<void> => {
@@ -70,35 +192,48 @@ router.post("/generations", async (req, res): Promise<void> => {
     return;
   }
 
-  const { productId, imageUrl, referencePhotoId, quality = "preview" } = parsed.data;
+  const profile = await getOrCreateActiveProfile(req.userId!);
+  const { items, referencePhotoId, quality = "preview" } = parsed.data;
 
-  const [existing] = await db
-    .select()
-    .from(generationsTable)
-    .where(
-      and(
-        eq(generationsTable.productId, productId),
-        eq(generationsTable.originalImageUrl, imageUrl),
-        eq(generationsTable.referencePhotoId, referencePhotoId),
-        eq(generationsTable.quality, quality),
-        eq(generationsTable.status, "completed"),
-      ),
-    )
-    .orderBy(desc(generationsTable.createdAt))
-    .limit(1);
-
+  const existing = await findMatchingCompletedGeneration(profile.id, referencePhotoId, quality, items);
   if (existing) {
     res.status(200).json(CreateGenerationResponse.parse({ ...existing, cached: true }));
     return;
   }
 
-  const result = await startGeneration(productId, imageUrl, referencePhotoId, quality);
+  const result = await startGeneration(profile.id, items, referencePhotoId, quality);
   if ("error" in result) {
     res.status(400).json({ error: result.error });
     return;
   }
 
   res.status(201).json(CreateGenerationResponse.parse(result.generation));
+});
+
+router.get("/generations", async (req, res): Promise<void> => {
+  const activeProfileId = await getActiveProfileId(req.userId!);
+
+  const rows = await db
+    .select({
+      id: generationsTable.id,
+      productId: generationsTable.productId,
+      originalImageUrl: generationsTable.originalImageUrl,
+      generatedImageUrl: generationsTable.generatedImageUrl,
+      status: generationsTable.status,
+      errorMessage: generationsTable.errorMessage,
+      saved: generationsTable.saved,
+      quality: generationsTable.quality,
+      createdAt: generationsTable.createdAt,
+      productName: productsTable.productName,
+      retailerName: productsTable.retailerName,
+      canonicalUrl: productsTable.canonicalUrl,
+    })
+    .from(generationsTable)
+    .innerJoin(productsTable, eq(generationsTable.productId, productsTable.id))
+    .where(eq(generationsTable.profileId, activeProfileId))
+    .orderBy(desc(generationsTable.createdAt));
+
+  res.json(ListGenerationsResponse.parse(await withItemsMany(rows)));
 });
 
 router.get("/generations/:id", async (req, res): Promise<void> => {
@@ -108,17 +243,19 @@ router.get("/generations/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  const activeProfileId = await getActiveProfileId(req.userId!);
+
   const [generation] = await db
     .select()
     .from(generationsTable)
-    .where(eq(generationsTable.id, params.data.id));
+    .where(and(eq(generationsTable.id, params.data.id), eq(generationsTable.profileId, activeProfileId)));
 
   if (!generation) {
     res.status(404).json({ error: "Generation not found" });
     return;
   }
 
-  res.json(GetGenerationResponse.parse(generation));
+  res.json(GetGenerationResponse.parse(await withItems(generation)));
 });
 
 router.delete("/generations/:id", async (req, res): Promise<void> => {
@@ -128,9 +265,11 @@ router.delete("/generations/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  const activeProfileId = await getActiveProfileId(req.userId!);
+
   const [generation] = await db
     .delete(generationsTable)
-    .where(eq(generationsTable.id, params.data.id))
+    .where(and(eq(generationsTable.id, params.data.id), eq(generationsTable.profileId, activeProfileId)))
     .returning();
 
   if (!generation) {
@@ -148,25 +287,40 @@ router.post("/generations/:id/regenerate", async (req, res): Promise<void> => {
     return;
   }
 
+  const body = RegenerateGenerationBody.safeParse(req.body ?? {});
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+
+  const activeProfileId = await getActiveProfileId(req.userId!);
+
   const [existing] = await db
     .select()
     .from(generationsTable)
-    .where(eq(generationsTable.id, params.data.id));
+    .where(and(eq(generationsTable.id, params.data.id), eq(generationsTable.profileId, activeProfileId)));
 
   if (!existing) {
     res.status(404).json({ error: "Generation not found" });
     return;
   }
 
-  if (!existing.referencePhotoId) {
+  const referencePhotoId = body.data.referencePhotoId ?? existing.referencePhotoId;
+  if (!referencePhotoId) {
     res.status(400).json({ error: "Original generation has no reference photo to regenerate from" });
     return;
   }
 
+  const existingItems = (await loadItemsByGenerationId([existing.id])).get(existing.id) ?? [];
+  const items: ItemInput[] =
+    existingItems.length > 0
+      ? existingItems.map((i) => ({ productId: i.productId, imageUrl: i.imageUrl }))
+      : [{ productId: existing.productId, imageUrl: existing.originalImageUrl }];
+
   const result = await startGeneration(
-    existing.productId,
-    existing.originalImageUrl,
-    existing.referencePhotoId,
+    activeProfileId,
+    items,
+    referencePhotoId,
     existing.quality as "preview" | "high",
   );
   if ("error" in result) {
@@ -184,10 +338,12 @@ router.post("/generations/:id/cancel", async (req, res): Promise<void> => {
     return;
   }
 
+  const activeProfileId = await getActiveProfileId(req.userId!);
+
   const [existing] = await db
     .select()
     .from(generationsTable)
-    .where(eq(generationsTable.id, params.data.id));
+    .where(and(eq(generationsTable.id, params.data.id), eq(generationsTable.profileId, activeProfileId)));
 
   if (!existing) {
     res.status(404).json({ error: "Generation not found" });
@@ -202,7 +358,7 @@ router.post("/generations/:id/cancel", async (req, res): Promise<void> => {
     .where(eq(generationsTable.id, params.data.id))
     .returning();
 
-  res.json(CancelGenerationResponse.parse(updated));
+  res.json(CancelGenerationResponse.parse(await withItems(updated)));
 });
 
 router.post("/generations/:id/save", async (req, res): Promise<void> => {
@@ -212,10 +368,12 @@ router.post("/generations/:id/save", async (req, res): Promise<void> => {
     return;
   }
 
+  const activeProfileId = await getActiveProfileId(req.userId!);
+
   const [updated] = await db
     .update(generationsTable)
     .set({ saved: true })
-    .where(eq(generationsTable.id, params.data.id))
+    .where(and(eq(generationsTable.id, params.data.id), eq(generationsTable.profileId, activeProfileId)))
     .returning();
 
   if (!updated) {
@@ -223,10 +381,12 @@ router.post("/generations/:id/save", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(SaveGenerationResponse.parse(updated));
+  res.json(SaveGenerationResponse.parse(await withItems(updated)));
 });
 
-router.get("/looks", async (_req, res): Promise<void> => {
+router.get("/looks", async (req, res): Promise<void> => {
+  const activeProfileId = await getActiveProfileId(req.userId!);
+
   const rows = await db
     .select({
       id: generationsTable.id,
@@ -240,14 +400,17 @@ router.get("/looks", async (_req, res): Promise<void> => {
     })
     .from(generationsTable)
     .innerJoin(productsTable, eq(generationsTable.productId, productsTable.id))
-    .where(eq(generationsTable.saved, true))
+    .where(and(eq(generationsTable.saved, true), eq(generationsTable.profileId, activeProfileId)))
     .orderBy(desc(generationsTable.createdAt));
 
-  res.json(ListSavedLooksResponse.parse(rows));
+  res.json(ListSavedLooksResponse.parse(await withItemsMany(rows)));
 });
 
-router.delete("/looks", async (_req, res): Promise<void> => {
-  await db.delete(generationsTable).where(eq(generationsTable.saved, true));
+router.delete("/looks", async (req, res): Promise<void> => {
+  const activeProfileId = await getActiveProfileId(req.userId!);
+  await db
+    .delete(generationsTable)
+    .where(and(eq(generationsTable.saved, true), eq(generationsTable.profileId, activeProfileId)));
   res.sendStatus(204);
 });
 

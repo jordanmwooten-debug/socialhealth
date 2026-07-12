@@ -8,6 +8,8 @@
 
 export interface Profile {
   id: number;
+  name: string;
+  isActive: boolean;
   /** @nullable */
   firstName: string | null;
   /** @nullable */

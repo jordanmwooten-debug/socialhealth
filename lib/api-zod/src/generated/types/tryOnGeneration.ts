@@ -5,19 +5,32 @@
  * API specification for Aline, an AI virtual try-on shopping app
  * OpenAPI spec version: 0.1.0
  */
+import type { GenerationItemSummary } from './generationItemSummary';
 import type { TryOnGenerationStatus } from './tryOnGenerationStatus';
 
 export interface TryOnGeneration {
   id: number;
+  profileId: number;
+  /** The primary (first) item's product id. Kept for backward compatibility -- see `items` for the full outfit. */
   productId: number;
+  /** The primary (first) item's image url. Kept for backward compatibility -- see `items` for the full outfit. */
   originalImageUrl: string;
+  /**
+     * The reference photo (person photo) this generation was composited onto.
+     * @nullable
+     */
+  referencePhotoId: number | null;
   /** @nullable */
   generatedImageUrl: string | null;
   providerId: string;
   status: TryOnGenerationStatus;
+  /** @nullable */
+  errorMessage: string | null;
   cached: boolean;
   saved: boolean;
   quality: string;
+  /** Every product/image that is part of this look (length 1 for a single-item try-on). */
+  items: GenerationItemSummary[];
   createdAt: Date;
   updatedAt: Date;
 }

@@ -5,9 +5,11 @@
  * API specification for Aline, an AI virtual try-on shopping app
  * OpenAPI spec version: 0.1.0
  */
+import type { GenerationItemSummary } from './generationItemSummary';
 
 export interface SavedLook {
   id: number;
+  /** The primary (first) item's product id. Kept for backward compatibility -- see `items` for the full outfit. */
   productId: number;
   productName: string;
   retailerName: string;
@@ -15,5 +17,7 @@ export interface SavedLook {
   originalImageUrl: string;
   /** @nullable */
   generatedImageUrl: string | null;
+  /** Every product/image that is part of this look (length 1 for a single-item try-on). */
+  items: GenerationItemSummary[];
   createdAt: Date;
 }
