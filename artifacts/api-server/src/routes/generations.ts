@@ -55,7 +55,10 @@ async function startGeneration(
 
   await recordGenerationUsage(profile.id);
 
-  runTryOnGeneration(generation.id, referencePhoto.objectPath, imageUrl);
+  runTryOnGeneration(generation.id, referencePhoto.objectPath, imageUrl, {
+    productName: product.productName,
+    category: product.category,
+  });
 
   return { generation };
 }

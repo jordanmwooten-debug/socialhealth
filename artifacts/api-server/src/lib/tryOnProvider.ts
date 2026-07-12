@@ -37,22 +37,106 @@ async function fetchImageAsBase64(url: string): Promise<{ data: string; mimeType
   return normalizeOrientation(buffer, contentType);
 }
 
-const COMPOSITE_PROMPT =
+type ItemType = "garment" | "bag" | "accessory";
+
+const BAG_KEYWORDS = [
+  "bag",
+  "handbag",
+  "tote",
+  "purse",
+  "clutch",
+  "backpack",
+  "satchel",
+  "crossbody",
+  "duffel",
+  "duffle",
+  "briefcase",
+  "pouch",
+];
+
+const ACCESSORY_KEYWORDS = [
+  "sunglasses",
+  "glasses",
+  "eyewear",
+  "hat",
+  "cap",
+  "beanie",
+  "necklace",
+  "bracelet",
+  "earring",
+  "ring",
+  "belt",
+  "scarf",
+  "watch",
+  "wallet",
+  "jewelry",
+  "jewellery",
+  "headband",
+  "hair clip",
+  "gloves",
+];
+
+/**
+ * Product pages rarely publish a clean, consistent category taxonomy, so
+ * this leans on simple keyword matching over the category + product name
+ * text rather than expecting a reliable structured category field.
+ */
+function classifyItemType(productName: string, category: string | null): ItemType {
+  const haystack = `${category ?? ""} ${productName}`.toLowerCase();
+  if (BAG_KEYWORDS.some((kw) => haystack.includes(kw))) {
+    return "bag";
+  }
+  if (ACCESSORY_KEYWORDS.some((kw) => haystack.includes(kw))) {
+    return "accessory";
+  }
+  return "garment";
+}
+
+const IDENTITY_PRESERVATION =
   "You are a virtual try-on image compositor. IMAGE 1 is a photo of a real customer — this is the " +
-  "ONLY person who may appear in the output. IMAGE 2 is a retailer product photo of a garment, which " +
+  "ONLY person who may appear in the output. IMAGE 2 is a retailer product photo of an item, which " +
   "may itself be shown on a different model — you must completely ignore and discard that model's " +
-  "face, body, hair, skin tone, and pose. Do not use anything from image 2 except the garment itself. " +
-  "\n\nTask: generate one new photorealistic image showing the exact person from image 1 — same face, " +
-  "identity, hairstyle, skin tone, body shape, and pose — now dressed in the garment extracted from " +
-  "image 2. Keep image 1's background and camera framing. Match the garment's cut, color, pattern, and " +
-  "fabric drape from image 2 as closely as possible, adapted naturally to the person's body from image 1. " +
+  "face, body, hair, skin tone, and pose. Do not use anything from image 2 except the item itself. ";
+
+const OUTPUT_INSTRUCTIONS =
   "The output must clearly be the same individual as image 1, not the model from image 2. " +
   "Output only the final composited photo, no text.";
+
+const COMPOSITE_PROMPTS: Record<ItemType, string> = {
+  garment:
+    IDENTITY_PRESERVATION +
+    "\n\nTask: generate one new photorealistic image showing the exact person from image 1 — same face, " +
+    "identity, hairstyle, skin tone, body shape, and pose — now dressed in the garment extracted from " +
+    "image 2. Keep image 1's background and camera framing. Match the garment's cut, color, pattern, and " +
+    "fabric drape from image 2 as closely as possible, adapted naturally to the person's body from image 1. " +
+    OUTPUT_INSTRUCTIONS,
+  bag:
+    IDENTITY_PRESERVATION +
+    "\n\nTask: generate one new photorealistic image showing the exact person from image 1 — same face, " +
+    "identity, hairstyle, skin tone, body shape, pose, and outfit — now carrying the bag extracted from " +
+    "image 2. Keep the person's existing clothing from image 1 completely unchanged. Position the bag " +
+    "naturally the way it is designed to be carried (e.g. handheld, over the shoulder, or crossbody, " +
+    "matching its strap/handle style from image 2), resting believably against the body with correct " +
+    "scale, perspective, and shadows. Keep image 1's background and camera framing. Match the bag's " +
+    "shape, color, material, and hardware from image 2 as closely as possible. " +
+    OUTPUT_INSTRUCTIONS,
+  accessory:
+    IDENTITY_PRESERVATION +
+    "\n\nTask: generate one new photorealistic image showing the exact person from image 1 — same face, " +
+    "identity, hairstyle, skin tone, body shape, pose, and outfit — now wearing the accessory extracted " +
+    "from image 2 (for example on the head, eyes, ears, neck, wrist, hand, or waist, whichever fits the " +
+    "item). Keep the person's existing clothing from image 1 completely unchanged aside from the added " +
+    "accessory. Keep image 1's background and camera framing. Match the accessory's shape, color, and " +
+    "material from image 2 as closely as possible, fitted naturally and at correct scale on the person's " +
+    "body. " +
+    OUTPUT_INSTRUCTIONS,
+};
 
 export function runTryOnGeneration(
   generationId: number,
   referencePhotoObjectPath: string,
   garmentImageUrl: string,
+  item: { productName: string; category: string | null },
 ): void {
   void (async () => {
     try {
@@ -68,12 +152,14 @@ export function runTryOnGeneration(
         fetchImageAsBase64(garmentImageUrl),
       ]);
 
+      const itemType = classifyItemType(item.productName, item.category);
+
       const result = await generateComposite(
         [
           { data: personImage.data, mimeType: personImage.mimeType },
           { data: garmentImage.data, mimeType: garmentImage.mimeType },
         ],
-        COMPOSITE_PROMPT,
+        COMPOSITE_PROMPTS[itemType],
         "gemini-3-pro-image-preview",
       );
 
