@@ -19,6 +19,7 @@ import {
   getActiveProfileId,
   toProfileResponse,
   ProfileNotFoundError,
+  DuplicateProfileNameError,
 } from "../lib/profileService";
 import { requireAuth } from "../middlewares/requireAuth";
 
@@ -46,10 +47,18 @@ router.post("/profiles", async (req, res): Promise<void> => {
     return;
   }
 
-  const profile = await createProfile(req.userId!, parsed.data.name);
-  const activeProfileId = await getActiveProfileId(req.userId!);
+  try {
+    const profile = await createProfile(req.userId!, parsed.data.name);
+    const activeProfileId = await getActiveProfileId(req.userId!);
 
-  res.status(201).json(CreateProfileResponse.parse(await toProfileResponse(profile, activeProfileId)));
+    res.status(201).json(CreateProfileResponse.parse(await toProfileResponse(profile, activeProfileId)));
+  } catch (error) {
+    if (error instanceof DuplicateProfileNameError) {
+      res.status(409).json({ error: error.message, code: "duplicate_name" });
+      return;
+    }
+    throw error;
+  }
 });
 
 router.patch("/profiles/:id", async (req, res): Promise<void> => {
@@ -67,6 +76,10 @@ router.patch("/profiles/:id", async (req, res): Promise<void> => {
   } catch (error) {
     if (error instanceof ProfileNotFoundError) {
       res.status(404).json({ error: "Profile not found" });
+      return;
+    }
+    if (error instanceof DuplicateProfileNameError) {
+      res.status(409).json({ error: error.message, code: "duplicate_name" });
       return;
     }
     throw error;

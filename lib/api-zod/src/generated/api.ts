@@ -109,7 +109,7 @@ export const ListProfilesResponse = zod.array(ListProfilesResponseItem)
 
 
 export const CreateProfileBody = zod.object({
-  "name": zod.string().min(1).optional()
+  "name": zod.string().min(1)
 })
 
 export const CreateProfileResponse = zod.object({

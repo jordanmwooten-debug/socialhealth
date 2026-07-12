@@ -59,16 +59,29 @@ function ProfilesManager() {
     toast({ title: message });
   };
 
+  const trimmedNewName = newProfileName.trim();
+  const isDuplicateName = profiles.some(
+    (p) => p.name.trim().toLowerCase() === trimmedNewName.toLowerCase(),
+  );
+
   const handleCreate = () => {
+    if (!trimmedNewName || isDuplicateName) return;
     createProfile.mutate(
-      { data: { name: newProfileName.trim() || undefined } },
+      { data: { name: trimmedNewName } },
       {
         onSuccess: () => {
           afterMutation("Profile created");
           setIsCreateOpen(false);
           setNewProfileName("");
         },
-        onError: () => toast({ title: "Error", description: "Could not create profile.", variant: "destructive" }),
+        onError: (err: any) => {
+          const serverMessage: string | undefined = err?.data?.error;
+          toast({
+            title: err?.status === 409 ? "Name already used" : "Error",
+            description: serverMessage || "Could not create profile.",
+            variant: "destructive",
+          });
+        },
       },
     );
   };
@@ -78,16 +91,28 @@ function ProfilesManager() {
     setRenameValue(currentName);
   };
 
+  const trimmedRenameValue = renameValue.trim();
+  const isDuplicateRename = profiles.some(
+    (p) => p.id !== renamingId && p.name.trim().toLowerCase() === trimmedRenameValue.toLowerCase(),
+  );
+
   const handleRename = () => {
-    if (renamingId === null || !renameValue.trim()) return;
+    if (renamingId === null || !trimmedRenameValue || isDuplicateRename) return;
     updateProfileById.mutate(
-      { id: renamingId, data: { name: renameValue.trim() } },
+      { id: renamingId, data: { name: trimmedRenameValue } },
       {
         onSuccess: () => {
           afterMutation("Profile renamed");
           setRenamingId(null);
         },
-        onError: () => toast({ title: "Error", description: "Could not rename profile.", variant: "destructive" }),
+        onError: (err: any) => {
+          const serverMessage: string | undefined = err?.data?.error;
+          toast({
+            title: err?.status === 409 ? "Name already used" : "Error",
+            description: serverMessage || "Could not rename profile.",
+            variant: "destructive",
+          });
+        },
       },
     );
   };
@@ -137,20 +162,30 @@ function ProfilesManager() {
               className={`flex items-center justify-between gap-3 px-4 py-3 border ${p.isActive ? "border-primary bg-primary/5" : "border-border/50 bg-white"}`}
             >
               {renamingId === p.id ? (
-                <div className="flex items-center gap-2 flex-1">
-                  <Input
-                    value={renameValue}
-                    onChange={(e) => setRenameValue(e.target.value)}
-                    className="rounded-none h-9 bg-white"
-                    autoFocus
-                    onKeyDown={(e) => e.key === "Enter" && handleRename()}
-                  />
-                  <Button size="sm" className="rounded-none h-9" onClick={handleRename} disabled={updateProfileById.isPending}>
-                    Save
-                  </Button>
-                  <Button size="sm" variant="ghost" className="rounded-none h-9" onClick={() => setRenamingId(null)}>
-                    Cancel
-                  </Button>
+                <div className="flex-1 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Input
+                      value={renameValue}
+                      onChange={(e) => setRenameValue(e.target.value)}
+                      className="rounded-none h-9 bg-white"
+                      autoFocus
+                      onKeyDown={(e) => e.key === "Enter" && handleRename()}
+                    />
+                    <Button
+                      size="sm"
+                      className="rounded-none h-9"
+                      onClick={handleRename}
+                      disabled={updateProfileById.isPending || !trimmedRenameValue || isDuplicateRename}
+                    >
+                      Save
+                    </Button>
+                    <Button size="sm" variant="ghost" className="rounded-none h-9" onClick={() => setRenamingId(null)}>
+                      Cancel
+                    </Button>
+                  </div>
+                  {isDuplicateRename && (
+                    <p className="text-xs text-destructive">You already have a profile named "{trimmedRenameValue}".</p>
+                  )}
                 </div>
               ) : (
                 <>
@@ -189,18 +224,27 @@ function ProfilesManager() {
           <DialogHeader>
             <DialogTitle className="font-serif text-xl">New Profile</DialogTitle>
           </DialogHeader>
-          <Input
-            value={newProfileName}
-            onChange={(e) => setNewProfileName(e.target.value)}
-            placeholder="e.g. Mom, Work, Everyday"
-            className="rounded-none bg-white"
-            autoFocus
-          />
+          <div className="space-y-1.5">
+            <Input
+              value={newProfileName}
+              onChange={(e) => setNewProfileName(e.target.value)}
+              placeholder="e.g. Mom, Work, Everyday"
+              className="rounded-none bg-white"
+              autoFocus
+            />
+            {isDuplicateName && (
+              <p className="text-xs text-destructive">You already have a profile named "{trimmedNewName}".</p>
+            )}
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsCreateOpen(false)} className="rounded-none">
               Cancel
             </Button>
-            <Button onClick={handleCreate} disabled={createProfile.isPending} className="rounded-none bg-primary hover:bg-primary/90">
+            <Button
+              onClick={handleCreate}
+              disabled={createProfile.isPending || !trimmedNewName || isDuplicateName}
+              className="rounded-none bg-primary hover:bg-primary/90"
+            >
               {createProfile.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create"}
             </Button>
           </DialogFooter>

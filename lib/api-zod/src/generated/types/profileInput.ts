@@ -8,5 +8,5 @@
 
 export interface ProfileInput {
   /** @minLength 1 */
-  name?: string;
+  name: string;
 }
