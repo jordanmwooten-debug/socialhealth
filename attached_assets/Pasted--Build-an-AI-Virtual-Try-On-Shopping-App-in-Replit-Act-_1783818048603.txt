@@ -1,0 +1,858 @@
+# Build an AI Virtual Try-On Shopping App in Replit
+
+Act as a senior full-stack engineer, Chrome extension developer, AI product architect, and UX designer.
+
+I want you to build a working MVP of a cross-retailer AI shopping product that lets users visualize themselves wearing clothing shown on fashion websites.
+
+The long-term product vision is:
+
+> A personalized shopping layer for the internet that allows users to see clothing on themselves while browsing online stores.
+
+The first version should support House of CB product pages, but the architecture should make it possible to add other retailers later.
+
+Do not try to support every shopping website immediately.
+
+The first goal is to build a functional end-to-end prototype that I can run, test, and improve inside Replit.
+
+# Core Experience
+
+A user should be able to:
+
+1. Create a personal profile.
+2. Upload reference photos of themselves.
+3. Visit or paste a House of CB product URL.
+4. Select a product image.
+5. Click “Show on Me.”
+6. See an AI-generated or mocked image of themselves wearing the clothing.
+7. Compare the original image with the personalized image.
+8. Save or regenerate the result.
+
+The first version may use a mock image result until a real AI provider is connected.
+
+The app should clearly state:
+
+> AI-generated visualization. Fit, proportions, colors, and garment details may differ from the real item.
+
+Do not claim exact fit or sizing accuracy.
+
+# Replit-Specific Goal
+
+Build this as a working Replit project that can be launched with one Run button.
+
+Prioritize:
+
+* A functioning product
+* Simple setup
+* Clear code
+* Fast iteration
+* A polished interface
+* Minimal infrastructure
+* Easy deployment
+
+Do not begin with a complicated microservice architecture.
+
+Use a simple monorepo or full-stack structure that works reliably in Replit.
+
+# Recommended MVP Architecture
+
+Use:
+
+* React
+* TypeScript
+* Vite
+* Tailwind CSS
+* Node.js
+* Express
+* PostgreSQL through Replit Database, Neon, or another simple managed database
+* Replit Object Storage or another private object-storage service for uploaded images
+* REST API
+* Zod for validation
+* Drizzle ORM or Prisma
+* Vitest for basic tests
+
+Use Replit Secrets for all API keys and sensitive configuration.
+
+Do not place secrets in source files.
+
+For the first version, the main product should be a web application.
+
+Also create the foundation for a future Chrome extension, but do not let extension development prevent the web MVP from working.
+
+# MVP Pages
+
+Create the following pages.
+
+## 1. Landing Page
+
+Include:
+
+* Product name placeholder
+* Headline
+* Short product explanation
+* “Create My Profile” button
+* “Try a Product” button
+* Privacy explanation
+* AI-generated image disclaimer
+
+Suggested headline:
+
+> See yourself in the clothes you shop online.
+
+Suggested supporting text:
+
+> Upload your photos, paste a fashion product link, and visualize the style on you before you buy.
+
+## 2. User Profile Page
+
+Allow the user to:
+
+* Enter first name
+* Upload reference photos
+* Add optional height
+* Add optional bust measurement
+* Add optional waist measurement
+* Add optional hip measurement
+* Add usual dress size
+* Add usual top size
+* Add usual bottom size
+* Save profile
+* Edit profile
+* Delete profile
+
+Do not require weight.
+
+Do not infer race, ethnicity, health status, or other sensitive information.
+
+## 3. Reference Photo Upload
+
+Ask for approximately three to eight photos.
+
+Recommended photos:
+
+* Full-body front view
+* Full-body side view
+* Full-body back view
+* Three-quarter view
+* Close-up face photo
+* Full-body photo with arms relaxed
+
+Show upload guidance:
+
+* One person only
+* Good lighting
+* Minimal filters
+* Entire body visible
+* Simple background
+* Avoid oversized clothing
+* Avoid crossed arms
+* Avoid heavy editing
+
+Include:
+
+* File preview
+* Remove button
+* Upload progress
+* File validation
+* File-size limits
+* Supported-format validation
+
+## 4. Product Try-On Page
+
+Allow the user to:
+
+* Paste a House of CB product URL
+* Load product information
+* View the detected product title
+* View the main product image
+* View alternative gallery images when available
+* Select an image
+* Click “Show on Me”
+* See generation status
+* Compare original and generated results
+* Regenerate
+* Save result
+* Report a poor result
+
+## 5. Saved Looks Page
+
+Display:
+
+* Product name
+* Retailer
+* Original product image
+* Generated image
+* Creation date
+* Open product button
+* Delete result button
+
+# House of CB Product Import
+
+Build a House of CB product importer.
+
+The importer should attempt to retrieve:
+
+* Product title
+* Product URL
+* Product ID
+* Price
+* Currency
+* Selected color
+* Product description
+* Product category
+* Main image
+* Gallery images
+* High-resolution image URLs
+
+Use reliable data sources where possible:
+
+* JSON-LD
+* Open Graph metadata
+* Embedded product JSON
+* Product schema
+* Semantic HTML
+* Image alt text
+
+Do not rely only on fragile CSS class names.
+
+Create a retailer adapter interface.
+
+Example:
+
+```ts
+interface RetailerAdapter {
+  retailerId: string;
+  canHandle(url: string): boolean;
+  extractProduct(url: string): Promise<ProductMetadata>;
+}
+```
+
+Implement:
+
+```ts
+class HouseOfCBAdapter implements RetailerAdapter
+```
+
+Keep House of CB-specific code isolated so additional adapters can later be created for:
+
+* Revolve
+* Aritzia
+* Zara
+* Meshki
+* Oh Polly
+* Princess Polly
+* Nordstrom
+* SKIMS
+
+If live product scraping is blocked or unreliable, provide a manual fallback that lets the user:
+
+* Paste the product name
+* Upload or paste a product image
+* Enter the retailer name
+* Enter the product link
+
+The manual fallback must work even when automatic product extraction fails.
+
+# Product Data Types
+
+Create shared types similar to:
+
+```ts
+interface ProductMetadata {
+  retailerId: string;
+  retailerName: string;
+  productId: string;
+  productName: string;
+  canonicalUrl: string;
+  price?: number;
+  currency?: string;
+  category?: string;
+  selectedColor?: string;
+  description?: string;
+  imageUrls: string[];
+}
+```
+
+```ts
+interface UserProfile {
+  id: string;
+  firstName?: string;
+  height?: string;
+  bust?: string;
+  waist?: string;
+  hips?: string;
+  dressSize?: string;
+  topSize?: string;
+  bottomSize?: string;
+  profileVersion: number;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+```ts
+interface TryOnGeneration {
+  id: string;
+  userProfileId: string;
+  productId: string;
+  originalImageUrl: string;
+  generatedImageUrl?: string;
+  providerId: string;
+  status:
+    | "queued"
+    | "processing"
+    | "completed"
+    | "failed"
+    | "cancelled";
+  cached: boolean;
+  createdAt: string;
+}
+```
+
+# AI Provider Architecture
+
+Do not hardcode the application to one AI provider.
+
+Create an interface:
+
+```ts
+interface VirtualTryOnProvider {
+  providerId: string;
+
+  generateTryOn(
+    request: TryOnRequest
+  ): Promise<TryOnResult>;
+}
+```
+
+Create:
+
+1. A mock provider
+2. A real-provider placeholder
+3. Clear provider configuration using environment variables
+
+The mock provider should allow the full interface to work without paid credentials.
+
+For the mock flow:
+
+* Show realistic loading states
+* Wait briefly
+* Return a sample personalized result
+* Mark the result clearly as a mock result in development mode
+
+Do not falsely claim that the mock output is a real AI generation.
+
+# Real AI Integration
+
+Prepare the project for a real image-generation or virtual try-on provider.
+
+The provider will need:
+
+* User reference photos
+* Product image
+* Product name
+* Product category
+* Product color
+* Product description
+* Instructions to preserve the clothing and user identity
+
+Prioritize:
+
+1. Garment preservation
+2. User identity preservation
+3. Body-proportion consistency
+4. Pose consistency
+5. Background consistency
+6. Realism
+7. Resolution
+
+The generated result should attempt to preserve:
+
+* Neckline
+* Straps
+* Sleeves
+* Corset structure
+* Fabric
+* Color
+* Pattern
+* Lace
+* Embroidery
+* Ruching
+* Draping
+* Slits
+* Cutouts
+* Buttons
+* Zippers
+* Bows
+* Hemline
+* Transparency
+* Silhouette
+* Decorative details
+
+The generated person should preserve the user’s:
+
+* Face
+* Skin tone
+* Hair
+* General body shape
+* General proportions
+* Overall appearance
+
+Do not intentionally make the user thinner, taller, curvier, or otherwise substantially different from their reference photos.
+
+Do not copy the retailer model’s identity.
+
+# Generation Flow
+
+Implement this flow:
+
+1. User selects a product image.
+2. Frontend sends a generation request.
+3. Backend validates the request.
+4. Backend checks for a cached result.
+5. If cached, return the saved result.
+6. If not cached, create a generation job.
+7. Show a loading state.
+8. Call the configured provider.
+9. Validate the returned image.
+10. Save the result.
+11. Return the personalized image.
+12. Allow the user to compare, save, regenerate, or delete it.
+
+Use polling or server-sent events if necessary.
+
+For the MVP, polling is acceptable.
+
+# Loading States
+
+Display messages such as:
+
+* Preparing product image
+* Checking saved results
+* Uploading securely
+* Analyzing the garment
+* Generating your visualization
+* Enhancing the image
+* Complete
+
+Do not display fake percentages.
+
+Use an indeterminate progress animation unless real provider progress is available.
+
+# Image Comparison
+
+Include:
+
+* Original view
+* Personalized view
+* Side-by-side view
+* Drag comparison slider
+
+The comparison should work well on desktop and mobile.
+
+# Feedback System
+
+Allow users to report:
+
+* Does not look like me
+* Garment details changed
+* Wrong color
+* Body shape changed
+* Face distorted
+* Background changed
+* Extra limbs or artifacts
+* Wrong product
+* Low resolution
+* Other
+
+Store:
+
+* Generation ID
+* Provider ID
+* Provider model version
+* Product ID
+* Prompt version
+* Rating
+* Feedback category
+* Optional comment
+
+# Caching
+
+Avoid regenerating the same image unnecessarily.
+
+Create a deterministic cache key using:
+
+* User profile ID
+* Profile version
+* Retailer ID
+* Product ID
+* Product image hash
+* Product color
+* Provider ID
+* Provider model version
+* Prompt version
+* Generation quality
+
+When the user updates their reference photos, increment the profile version.
+
+Allow the user to clear:
+
+* One generated image
+* All images for one product
+* All saved generations
+* Entire profile
+
+# Cost Controls
+
+Include:
+
+* Manual generation only
+* One image at a time
+* Duplicate-request prevention
+* Cached results
+* Per-user daily generation limit
+* Preview-quality mode
+* High-quality mode placeholder
+* Request cancellation
+* Basic usage tracking
+
+Do not automatically generate every image in a product gallery.
+
+# Privacy and Security
+
+Treat face and body images as highly sensitive.
+
+Requirements:
+
+* Store secrets only in Replit Secrets
+* Use HTTPS in deployment
+* Validate all uploads
+* Restrict file size
+* Restrict file types
+* Store uploaded images privately
+* Avoid public permanent URLs for reference photos
+* Use signed or protected URLs where possible
+* Do not log raw images
+* Do not log full image URLs unnecessarily
+* Do not send images to analytics providers
+* Do not use photos for training
+* Support complete deletion
+* Delete temporary files
+* Clearly disclose which AI provider receives images
+* Clearly disclose whether the provider retains inputs
+
+Create:
+
+* `PRIVACY.md`
+* `SECURITY.md`
+
+# Product Image Fetching Security
+
+Do not let the backend fetch arbitrary URLs without validation.
+
+Protect against server-side request forgery.
+
+For automatic House of CB imports:
+
+* Allow only approved House of CB domains and image domains
+* Require HTTPS
+* Validate redirects
+* Block localhost and private IP addresses
+* Validate MIME type
+* Limit file size
+* Decode and verify image files
+* Reject unsupported formats
+
+For unsupported retailers, use manual image upload instead of unrestricted URL fetching.
+
+# Authentication
+
+For the first MVP, choose the simplest reliable approach.
+
+Acceptable options:
+
+* Replit Auth
+* Clerk
+* Supabase Auth
+* Passwordless email login
+* Development-only demo user
+
+Prefer Replit Auth if it integrates cleanly with the current Replit environment.
+
+Do not leave uploaded photos publicly accessible.
+
+# Database Models
+
+Create database tables for:
+
+* Users
+* User profiles
+* Reference photos
+* Retailers
+* Products
+* Product images
+* Try-on generations
+* Saved looks
+* Feedback
+* Usage events
+
+Keep the schema simple.
+
+Do not add unnecessary enterprise-level tables.
+
+# Chrome Extension Preparation
+
+The primary MVP should be the web application.
+
+Also add a basic future extension folder or documentation showing how a Chrome extension could later:
+
+* Detect supported retailer pages
+* Extract the current product URL
+* Send the URL to the web app
+* Open the try-on interface
+* Eventually overlay personalized images on product pages
+
+Do not spend most of the first build on the Chrome extension.
+
+The web app must work first.
+
+# Visual Design
+
+Create a polished, modern fashion-tech interface.
+
+Style direction:
+
+* Minimal
+* Editorial
+* Premium
+* Feminine without being overly decorative
+* Clean typography
+* Large product imagery
+* Soft spacing
+* Neutral palette
+* Mobile responsive
+
+Avoid:
+
+* Generic admin dashboard styling
+* Excessive gradients
+* Crowded cards
+* Neon technology styling
+* Developer-tool appearance
+
+Use accessible contrast and clear focus states.
+
+# Error Handling
+
+Handle:
+
+* Invalid product URL
+* Unsupported retailer
+* Product extraction failure
+* Missing product image
+* Missing user profile
+* Missing reference photos
+* Invalid upload
+* Provider timeout
+* Provider rejection
+* Generation failure
+* Authentication failure
+* Rate limit reached
+* Network failure
+* Cached image missing
+* User cancellation
+
+Show clear user-friendly messages.
+
+Do not expose raw stack traces or secrets.
+
+# Testing
+
+Add basic automated tests for:
+
+* User profile validation
+* Upload validation
+* House of CB URL detection
+* Product metadata parsing
+* Retailer adapter selection
+* Generation request validation
+* Cache key generation
+* Mock provider
+* Feedback submission
+* Delete-profile flow
+
+Add one end-to-end happy-path test:
+
+1. Create or use demo user.
+2. Create a profile.
+3. Add mock reference photos.
+4. Load a test House of CB product.
+5. Select product image.
+6. Click Show on Me.
+7. Mock generation completes.
+8. Personalized result appears.
+9. Save result.
+10. View result on Saved Looks page.
+
+Use a saved product fixture rather than depending entirely on the live House of CB website.
+
+# Required Files
+
+Create:
+
+* `README.md`
+* `ARCHITECTURE.md`
+* `PRODUCT_VISION.md`
+* `MVP_SCOPE.md`
+* `PRIVACY.md`
+* `SECURITY.md`
+* `AI_PROVIDER_SETUP.md`
+* `HOUSE_OF_CB_ADAPTER.md`
+* `RETAILER_ADAPTER_GUIDE.md`
+* `TESTING.md`
+* `.env.example`
+
+Do not place real API keys in `.env.example`.
+
+# Development Order
+
+Work in this order.
+
+## Phase 1: Plan
+
+Before writing major code:
+
+1. Restate the product.
+2. Define the MVP boundary.
+3. Identify technical risks.
+4. Identify privacy risks.
+5. Identify scraping limitations.
+6. Identify likely AI provider requirements.
+7. Propose the file structure.
+8. Propose the database schema.
+9. Propose the API routes.
+10. List required Replit Secrets.
+
+## Phase 2: Build the Interface
+
+Build:
+
+* Landing page
+* Profile page
+* Photo upload interface
+* Product try-on page
+* Saved looks page
+* Responsive navigation
+
+Use mock data initially.
+
+## Phase 3: Build the Backend
+
+Build:
+
+* Authentication
+* Profile API
+* Upload API
+* Product import API
+* Generation API
+* Saved looks API
+* Feedback API
+* Delete-data API
+
+## Phase 4: House of CB Import
+
+Build:
+
+* House of CB adapter
+* Product URL validation
+* Structured-data extraction
+* Image extraction
+* Manual fallback
+
+## Phase 5: Mock Generation
+
+Build:
+
+* Mock AI provider
+* Generation job states
+* Loading interface
+* Comparison interface
+* Result caching
+* Saved looks
+
+The application must be fully usable with the mock provider.
+
+## Phase 6: Real Provider Preparation
+
+Build:
+
+* Provider interface
+* Environment configuration
+* Real-provider placeholder
+* Secure file handling
+* Provider documentation
+
+Do not fabricate API credentials or pretend the real provider is connected.
+
+## Phase 7: Test and Polish
+
+Run tests.
+
+Fix:
+
+* Broken flows
+* Mobile layout
+* Loading states
+* Empty states
+* Error states
+* Form validation
+* Accessibility issues
+
+# Replit Agent Instructions
+
+Do not only give me a plan.
+
+Create the project files and build the working application.
+
+After each major phase:
+
+1. Run the application.
+2. Fix compilation errors.
+3. Run tests.
+4. Summarize what was completed.
+5. Identify remaining limitations.
+6. Continue building.
+
+Do not stop after creating the frontend.
+
+Do not create placeholder buttons that do nothing unless they are clearly marked as future features.
+
+Do not claim that live AI generation works until a real provider has been connected and tested.
+
+When an API key is required:
+
+* Add the environment variable name.
+* Add it to `.env.example`.
+* Tell me to place the actual value in Replit Secrets.
+* Keep the mock provider working.
+
+# First Working Deliverable
+
+The first complete working version should allow me to:
+
+* Run the app in Replit
+* Open a polished landing page
+* Sign in or use a demo account
+* Create a profile
+* Upload reference photos
+* Paste or select a sample House of CB product
+* View its product image
+* Click “Show on Me”
+* See a realistic loading flow
+* Receive a mock personalized result
+* Compare original and personalized images
+* Save the result
+* View it on the Saved Looks page
+* Delete the result
+* Delete the user profile
+
+Build this complete flow before attempting advanced personalization, multiple retailers, automatic image replacement, or exact fit recommendations.

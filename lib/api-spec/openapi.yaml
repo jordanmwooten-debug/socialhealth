@@ -3,13 +3,25 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: API specification for Aline, an AI virtual try-on shopping app
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: profile
+    description: Demo user profile and reference photos
+  - name: products
+    description: Retailer product import
+  - name: generations
+    description: AI try-on generation jobs
+  - name: looks
+    description: Saved looks
+  - name: feedback
+    description: Result feedback
+  - name: Storage
+    description: Object storage upload and serving endpoints.
 paths:
   /healthz:
     get:
@@ -24,6 +36,466 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /profile:
+    get:
+      operationId: getProfile
+      tags: [profile]
+      summary: Get the demo profile (auto-created on first access)
+      responses:
+        "200":
+          description: Profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+    patch:
+      operationId: updateProfile
+      tags: [profile]
+      summary: Update profile fields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileUpdate"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      operationId: deleteProfile
+      tags: [profile]
+      summary: Delete the profile and all associated data (photos, generations, feedback)
+      responses:
+        "204":
+          description: Deleted
+
+  /profile/photos:
+    get:
+      operationId: listReferencePhotos
+      tags: [profile]
+      summary: List reference photos for the profile
+      responses:
+        "200":
+          description: List of reference photos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReferencePhoto"
+    post:
+      operationId: createReferencePhoto
+      tags: [profile]
+      summary: Attach an uploaded reference photo to the profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReferencePhotoInput"
+      responses:
+        "201":
+          description: Created reference photo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferencePhoto"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /profile/photos/{id}:
+    delete:
+      operationId: deleteReferencePhoto
+      tags: [profile]
+      summary: Remove a reference photo
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /products/import:
+    post:
+      operationId: importProduct
+      tags: [products]
+      summary: Attempt to automatically import a product from a supported retailer URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductImportInput"
+      responses:
+        "200":
+          description: Imported product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "400":
+          description: Invalid or unsafe URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Extraction failed - client should fall back to manual entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /products/manual:
+    post:
+      operationId: createManualProduct
+      tags: [products]
+      summary: Create a product from manually entered details (fallback path)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManualProductInput"
+      responses:
+        "201":
+          description: Created product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /products/{id}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      summary: Get a previously imported/created product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /generations:
+    post:
+      operationId: createGeneration
+      tags: [generations]
+      summary: Request a try-on generation for a product image (returns a cached result immediately if available)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerationInput"
+      responses:
+        "200":
+          description: Existing cached generation returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TryOnGeneration"
+        "201":
+          description: New generation job created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TryOnGeneration"
+        "400":
+          description: Missing profile, photos, or invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Daily generation limit reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /generations/{id}:
+    get:
+      operationId: getGeneration
+      tags: [generations]
+      summary: Poll a generation's status/result
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Generation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TryOnGeneration"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      operationId: deleteGeneration
+      tags: [generations]
+      summary: Delete one generation result
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /generations/{id}/regenerate:
+    post:
+      operationId: regenerateGeneration
+      tags: [generations]
+      summary: Create a fresh generation for the same product/image, bypassing the cache
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "201":
+          description: New generation job created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TryOnGeneration"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Daily generation limit reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /generations/{id}/cancel:
+    post:
+      operationId: cancelGeneration
+      tags: [generations]
+      summary: Cancel a queued or processing generation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Cancelled generation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TryOnGeneration"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /generations/{id}/save:
+    post:
+      operationId: saveGeneration
+      tags: [generations]
+      summary: Mark a completed generation as a saved look
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Saved generation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TryOnGeneration"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /looks:
+    get:
+      operationId: listSavedLooks
+      tags: [looks]
+      summary: List saved looks
+      responses:
+        "200":
+          description: Saved looks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SavedLook"
+    delete:
+      operationId: clearSavedLooks
+      tags: [looks]
+      summary: Clear all saved looks
+      responses:
+        "204":
+          description: Cleared
+
+  /feedback:
+    post:
+      operationId: createFeedback
+      tags: [feedback]
+      summary: Submit feedback about a generation result
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeedbackInput"
+      responses:
+        "201":
+          description: Created feedback
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Feedback"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /storage/uploads/request-url:
+    post:
+      tags: [Storage]
+      operationId: requestUploadUrl
+      summary: Request a presigned URL for file upload
+      description: |
+        Returns a presigned GCS URL for direct upload. The client sends JSON
+        metadata here, then uploads the file directly to the returned URL.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadUrlRequest"
+      responses:
+        "200":
+          description: Presigned upload URL generated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadUrlResponse"
+        "400":
+          description: Missing or invalid required fields.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: Failed to generate upload URL.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /storage/objects/{objectPath}:
+    get:
+      tags: [Storage]
+      operationId: getStorageObject
+      summary: Serve an object entity from PRIVATE_OBJECT_DIR
+      parameters:
+        - name: objectPath
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Object path within the private object dir (e.g. `uploads/some-uuid`).
+      responses:
+        "200":
+          description: Object content streamed with correct Content-Type.
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Object not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: Failed to serve object.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +506,349 @@ components:
       required:
         - status
 
+    Profile:
+      type: object
+      required:
+        - id
+        - firstName
+        - height
+        - bust
+        - waist
+        - hips
+        - dressSize
+        - topSize
+        - bottomSize
+        - profileVersion
+        - generationsToday
+        - dailyGenerationLimit
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        firstName:
+          type: ["string", "null"]
+        height:
+          type: ["string", "null"]
+        bust:
+          type: ["string", "null"]
+        waist:
+          type: ["string", "null"]
+        hips:
+          type: ["string", "null"]
+        dressSize:
+          type: ["string", "null"]
+        topSize:
+          type: ["string", "null"]
+        bottomSize:
+          type: ["string", "null"]
+        profileVersion:
+          type: integer
+        generationsToday:
+          type: integer
+        dailyGenerationLimit:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ProfileUpdate:
+      type: object
+      properties:
+        firstName:
+          type: ["string", "null"]
+        height:
+          type: ["string", "null"]
+        bust:
+          type: ["string", "null"]
+        waist:
+          type: ["string", "null"]
+        hips:
+          type: ["string", "null"]
+        dressSize:
+          type: ["string", "null"]
+        topSize:
+          type: ["string", "null"]
+        bottomSize:
+          type: ["string", "null"]
+
+    ReferencePhoto:
+      type: object
+      required:
+        - id
+        - profileId
+        - objectPath
+        - label
+        - createdAt
+      properties:
+        id:
+          type: integer
+        profileId:
+          type: integer
+        objectPath:
+          type: string
+        label:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    ReferencePhotoInput:
+      type: object
+      required:
+        - objectPath
+        - label
+      properties:
+        objectPath:
+          type: string
+          minLength: 1
+        label:
+          type: string
+          minLength: 1
+
+    Product:
+      type: object
+      required:
+        - id
+        - retailerId
+        - retailerName
+        - productExternalId
+        - productName
+        - canonicalUrl
+        - price
+        - currency
+        - category
+        - selectedColor
+        - description
+        - imageUrls
+        - source
+        - createdAt
+      properties:
+        id:
+          type: integer
+        retailerId:
+          type: string
+        retailerName:
+          type: string
+        productExternalId:
+          type: ["string", "null"]
+        productName:
+          type: string
+        canonicalUrl:
+          type: string
+        price:
+          type: ["number", "null"]
+        currency:
+          type: ["string", "null"]
+        category:
+          type: ["string", "null"]
+        selectedColor:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        imageUrls:
+          type: array
+          items:
+            type: string
+        source:
+          type: string
+          enum: [auto, manual]
+        createdAt:
+          type: string
+          format: date-time
+
+    ProductImportInput:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          minLength: 1
+
+    ManualProductInput:
+      type: object
+      required:
+        - productName
+        - retailerName
+        - imageUrl
+      properties:
+        productName:
+          type: string
+          minLength: 1
+        retailerName:
+          type: string
+          minLength: 1
+        imageUrl:
+          type: string
+          minLength: 1
+        canonicalUrl:
+          type: ["string", "null"]
+
+    TryOnGeneration:
+      type: object
+      required:
+        - id
+        - productId
+        - originalImageUrl
+        - generatedImageUrl
+        - providerId
+        - status
+        - cached
+        - saved
+        - quality
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        originalImageUrl:
+          type: string
+        generatedImageUrl:
+          type: ["string", "null"]
+        providerId:
+          type: string
+        status:
+          type: string
+          enum: [queued, processing, completed, failed, cancelled]
+        cached:
+          type: boolean
+        saved:
+          type: boolean
+        quality:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    GenerationInput:
+      type: object
+      required:
+        - productId
+        - imageUrl
+      properties:
+        productId:
+          type: integer
+        imageUrl:
+          type: string
+          minLength: 1
+        quality:
+          type: string
+          enum: [preview, high]
+
+    SavedLook:
+      type: object
+      required:
+        - id
+        - productId
+        - productName
+        - retailerName
+        - canonicalUrl
+        - originalImageUrl
+        - generatedImageUrl
+        - createdAt
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: string
+        retailerName:
+          type: string
+        canonicalUrl:
+          type: string
+        originalImageUrl:
+          type: string
+        generatedImageUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    FeedbackInput:
+      type: object
+      required:
+        - generationId
+        - category
+      properties:
+        generationId:
+          type: integer
+        category:
+          type: string
+          enum:
+            - not_like_me
+            - garment_changed
+            - wrong_color
+            - body_shape_changed
+            - face_distorted
+            - background_changed
+            - artifacts
+            - wrong_product
+            - low_resolution
+            - other
+        comment:
+          type: ["string", "null"]
+
+    Feedback:
+      type: object
+      required:
+        - id
+        - generationId
+        - category
+        - comment
+        - createdAt
+      properties:
+        id:
+          type: integer
+        generationId:
+          type: integer
+        category:
+          type: string
+        comment:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    ErrorEnvelope:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+        code:
+          type: ["string", "null"]
+
+    UploadUrlRequest:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        size:
+          type: integer
+          minimum: 1
+        contentType:
+          type: string
+          minLength: 1
+    UploadUrlResponse:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL:
+          type: string
+        objectPath:
+          type: string
+        metadata:
+          $ref: "#/components/schemas/UploadUrlRequest"

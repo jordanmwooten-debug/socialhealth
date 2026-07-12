@@ -1,0 +1,479 @@
+import { useState, useEffect, useRef } from "react";
+import { 
+  useImportProduct, 
+  useCreateManualProduct, 
+  useListReferencePhotos,
+  useCreateGeneration,
+  useGetGeneration,
+  useSaveGeneration,
+  useCreateFeedback,
+  Product,
+  TryOnGeneration,
+  FeedbackInputCategory
+} from "@workspace/api-client-react";
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent } from "@/components/ui/card";
+import { StorageImage } from "@/components/storage-image";
+import { Link } from "wouter";
+import { Loader2, Sparkles, Check, ArrowRight, X, AlertCircle, ShoppingBag } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+
+// Helper component for polling generation status
+function GenerationResult({ 
+  generationId, 
+  onReset,
+  product
+}: { 
+  generationId: number; 
+  onReset: () => void;
+  product: Product;
+}) {
+  const { data: gen, isLoading, isError } = useGetGeneration(generationId, {
+    query: {
+      refetchInterval: (query) => {
+        // Stop polling if completed, failed, or cancelled
+        if (query.state.data && ['completed', 'failed', 'cancelled'].includes(query.state.data.status)) {
+          return false;
+        }
+        return 2000; // poll every 2s
+      }
+    }
+  });
+
+  const { toast } = useToast();
+  const saveGeneration = useSaveGeneration();
+  const createFeedback = useCreateFeedback();
+
+  const [isSaved, setIsSaved] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
+  const [feedbackCategory, setFeedbackCategory] = useState<string>("");
+  const [feedbackComment, setFeedbackComment] = useState("");
+
+  useEffect(() => {
+    if (gen?.saved) setIsSaved(true);
+  }, [gen?.saved]);
+
+  const handleSave = () => {
+    if (!gen) return;
+    saveGeneration.mutate({ id: gen.id }, {
+      onSuccess: () => {
+        setIsSaved(true);
+        toast({ title: "Saved to Wardrobe", description: "You can view this in your Looks." });
+      }
+    });
+  };
+
+  const submitFeedback = () => {
+    if (!gen || !feedbackCategory) return;
+    createFeedback.mutate({
+      data: {
+        generationId: gen.id,
+        category: feedbackCategory as FeedbackInputCategory,
+        comment: feedbackComment || null
+      }
+    }, {
+      onSuccess: () => {
+        setShowFeedback(false);
+        toast({ title: "Feedback submitted", description: "Thank you for helping improve Aline." });
+      }
+    });
+  };
+
+  if (isLoading || !gen || gen.status === 'queued' || gen.status === 'processing') {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] animate-in fade-in duration-700">
+        <div className="relative w-64 h-96 bg-muted mb-8 overflow-hidden border border-border/50">
+           {/* Shimmer effect */}
+           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer" style={{ backgroundSize: "200% 100%" }} />
+           <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/40 backdrop-blur-sm p-6 text-center">
+             <Sparkles className="w-8 h-8 text-primary animate-pulse mb-4" />
+             <h3 className="font-serif text-lg text-primary mb-1">Tailoring your look</h3>
+             <p className="text-xs text-muted-foreground">This takes about 10-15 seconds. We are analyzing the garment drape and fit...</p>
+           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (gen.status === 'failed') {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[50vh] text-center max-w-md mx-auto">
+        <AlertCircle className="w-10 h-10 text-destructive mb-4" />
+        <h3 className="font-serif text-2xl mb-2">Generation Failed</h3>
+        <p className="text-muted-foreground font-light mb-8">We couldn't process this image. The garment might be too complex or the reference photo wasn't clear enough.</p>
+        <Button onClick={onReset} variant="outline" className="rounded-none h-12 px-8">Try another</Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full animate-in fade-in slide-in-from-bottom-8 duration-700">
+      <div className="flex flex-col lg:flex-row gap-12">
+        {/* Result Image */}
+        <div className="lg:w-2/3">
+          <div className="relative aspect-[3/4] bg-muted border border-border/50 shadow-sm overflow-hidden">
+            <img src={gen.generatedImageUrl || ""} alt="Generated Result" className="w-full h-full object-cover" />
+            <div className="absolute top-4 right-4 px-3 py-1.5 bg-black/40 backdrop-blur-md text-white text-xs font-medium tracking-widest uppercase rounded-sm flex items-center gap-2">
+              <Sparkles className="w-3 h-3" />
+              Preview Render
+            </div>
+          </div>
+          <p className="text-center text-xs text-muted-foreground mt-4 font-light italic">
+            * This is an AI-generated preview, not a final photoreal composite. Fit and colors are estimations.
+          </p>
+        </div>
+
+        {/* Details & Actions */}
+        <div className="lg:w-1/3 flex flex-col pt-4">
+          <div className="mb-8">
+            <h2 className="text-3xl font-serif text-primary leading-tight mb-2">{product.productName}</h2>
+            <p className="text-sm uppercase tracking-widest text-muted-foreground mb-4">{product.retailerName}</p>
+            {product.price && <p className="text-lg font-medium">{product.currency} {product.price}</p>}
+          </div>
+
+          <div className="space-y-4 mb-12">
+            <Button 
+              className="w-full rounded-none h-14 text-base bg-primary hover:bg-primary/90"
+              onClick={handleSave}
+              disabled={isSaved || saveGeneration.isPending}
+            >
+              {isSaved ? <><Check className="w-4 h-4 mr-2" /> Saved to Wardrobe</> : "Save Look"}
+            </Button>
+            <Button 
+              asChild
+              variant="outline" 
+              className="w-full rounded-none h-14 text-base border-border/80 hover:bg-muted"
+            >
+              <a href={product.canonicalUrl} target="_blank" rel="noopener noreferrer">
+                <ShoppingBag className="w-4 h-4 mr-2" />
+                Shop on {product.retailerName}
+              </a>
+            </Button>
+          </div>
+
+          <div className="mt-auto space-y-4 pt-8 border-t border-border/50">
+            <div className="flex gap-4">
+              <Button variant="ghost" onClick={onReset} className="flex-1 rounded-none text-muted-foreground">
+                Start Over
+              </Button>
+              <Button variant="ghost" onClick={() => setShowFeedback(true)} className="flex-1 rounded-none text-muted-foreground">
+                Give Feedback
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <Dialog open={showFeedback} onOpenChange={setShowFeedback}>
+        <DialogContent className="rounded-none border-border/80 sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-xl">Feedback</DialogTitle>
+            <DialogDescription className="font-light">Help us improve Aline's generation quality.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-6 py-4">
+            <div className="space-y-3">
+              <Label>Issue Category</Label>
+              <Select onValueChange={setFeedbackCategory} value={feedbackCategory}>
+                <SelectTrigger className="rounded-none bg-white">
+                  <SelectValue placeholder="Select an issue..." />
+                </SelectTrigger>
+                <SelectContent className="rounded-none">
+                  <SelectItem value="not_like_me">Doesn't look like me</SelectItem>
+                  <SelectItem value="garment_changed">Garment looks different</SelectItem>
+                  <SelectItem value="wrong_color">Wrong color</SelectItem>
+                  <SelectItem value="body_shape_changed">Body shape distorted</SelectItem>
+                  <SelectItem value="artifacts">AI artifacts/glitches</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-3">
+              <Label>Additional Comments (Optional)</Label>
+              <Textarea 
+                className="rounded-none resize-none bg-white min-h-[100px]" 
+                placeholder="What exactly was off?"
+                value={feedbackComment}
+                onChange={e => setFeedbackComment(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowFeedback(false)} className="rounded-none">Cancel</Button>
+            <Button onClick={submitFeedback} disabled={!feedbackCategory || createFeedback.isPending} className="rounded-none bg-primary hover:bg-primary/90">
+              Submit
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+export default function TryOn() {
+  const { toast } = useToast();
+  const { data: photos = [], isLoading: isLoadingPhotos } = useListReferencePhotos();
+  
+  const importProduct = useImportProduct();
+  const manualProduct = useCreateManualProduct();
+  const createGeneration = useCreateGeneration();
+
+  // State
+  const [step, setStep] = useState<"url" | "manual" | "setup" | "result">("url");
+  const [urlInput, setUrlInput] = useState("");
+  const [product, setProduct] = useState<Product | null>(null);
+  const [selectedProductImage, setSelectedProductImage] = useState<string>("");
+  const [selectedPhotoId, setSelectedPhotoId] = useState<number | null>(null);
+  const [generationId, setGenerationId] = useState<number | null>(null);
+
+  // Auto Import
+  const handleUrlSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!urlInput) return;
+
+    importProduct.mutate({ data: { url: urlInput } }, {
+      onSuccess: (data) => {
+        setProduct(data);
+        if (data.imageUrls.length > 0) setSelectedProductImage(data.imageUrls[0]);
+        setStep("setup");
+      },
+      onError: (err: any) => {
+        if (err.status === 422) {
+          toast({ title: "Auto-import failed", description: "We couldn't extract the details. Please enter them manually." });
+          setStep("manual");
+        } else {
+          toast({ title: "Error", description: "Something went wrong. Try again.", variant: "destructive" });
+        }
+      }
+    });
+  };
+
+  // Manual Import form
+  const handleManualSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    const data = {
+      productName: formData.get("productName") as string,
+      retailerName: formData.get("retailerName") as string,
+      imageUrl: formData.get("imageUrl") as string,
+      canonicalUrl: urlInput || null
+    };
+
+    manualProduct.mutate({ data }, {
+      onSuccess: (prod) => {
+        setProduct(prod);
+        if (prod.imageUrls.length > 0) setSelectedProductImage(prod.imageUrls[0]);
+        setStep("setup");
+      }
+    });
+  };
+
+  // Trigger Generation
+  const handleGenerate = () => {
+    if (!product || !selectedProductImage || !selectedPhotoId) return;
+
+    createGeneration.mutate({
+      data: {
+        productId: product.id,
+        imageUrl: selectedProductImage, // we pass the selected product image
+        quality: "preview"
+      }
+    }, {
+      onSuccess: (gen) => {
+        setGenerationId(gen.id);
+        setStep("result");
+      },
+      onError: (err: any) => {
+        if (err.status === 429) {
+          toast({ title: "Limit reached", description: "You've reached your daily generation limit.", variant: "destructive" });
+        } else {
+          toast({ title: "Failed to start", description: "Could not start generation.", variant: "destructive" });
+        }
+      }
+    });
+  };
+
+  const resetFlow = () => {
+    setStep("url");
+    setUrlInput("");
+    setProduct(null);
+    setGenerationId(null);
+    setSelectedPhotoId(null);
+  };
+
+  return (
+    <div className="container mx-auto px-4 md:px-8 py-12 lg:py-20 max-w-6xl">
+      
+      {step === "url" && (
+        <div className="max-w-2xl mx-auto text-center space-y-8 animate-in fade-in slide-in-from-bottom-8">
+          <div>
+            <h1 className="text-4xl md:text-5xl font-serif text-primary mb-4">Start a Try-On</h1>
+            <p className="text-muted-foreground font-light text-lg">Paste a product link from House of CB to see it on you.</p>
+          </div>
+          
+          <form onSubmit={handleUrlSubmit} className="relative max-w-xl mx-auto">
+            <Input 
+              value={urlInput}
+              onChange={e => setUrlInput(e.target.value)}
+              placeholder="https://www.houseofcb.com/..." 
+              className="h-16 pl-6 pr-32 rounded-none border-border/80 text-base shadow-sm focus-visible:ring-primary/20 bg-white"
+            />
+            <Button 
+              type="submit" 
+              className="absolute right-1 top-1 bottom-1 rounded-none bg-primary hover:bg-primary/90 px-6"
+              disabled={importProduct.isPending || !urlInput}
+            >
+              {importProduct.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : <ArrowRight className="w-5 h-5" />}
+            </Button>
+          </form>
+
+          <div className="pt-8">
+            <p className="text-sm text-muted-foreground font-light">Don't have a link? <button onClick={() => setStep("manual")} className="underline hover:text-primary transition-colors">Enter details manually</button></p>
+          </div>
+        </div>
+      )}
+
+      {step === "manual" && (
+        <div className="max-w-xl mx-auto animate-in fade-in slide-in-from-bottom-4">
+          <div className="mb-8 flex items-center justify-between">
+            <h2 className="text-3xl font-serif text-primary">Manual Entry</h2>
+            <Button variant="ghost" size="icon" onClick={() => setStep("url")}><X className="w-5 h-5" /></Button>
+          </div>
+          <Card className="rounded-none border-border/60 shadow-none bg-white/50 backdrop-blur-sm">
+            <CardContent className="pt-6">
+              <form onSubmit={handleManualSubmit} className="space-y-6">
+                <div className="space-y-2">
+                  <Label className="text-xs uppercase tracking-wider text-muted-foreground">Product Name</Label>
+                  <Input name="productName" required className="rounded-none bg-white" placeholder="e.g. 'Toile' Ivory Corset Dress" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs uppercase tracking-wider text-muted-foreground">Retailer Name</Label>
+                  <Input name="retailerName" required className="rounded-none bg-white" defaultValue="House of CB" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs uppercase tracking-wider text-muted-foreground">Image URL</Label>
+                  <Input name="imageUrl" required className="rounded-none bg-white" placeholder="https://..." />
+                  <p className="text-[10px] text-muted-foreground mt-1">Right click the product image and copy image address.</p>
+                </div>
+                <Button type="submit" className="w-full rounded-none h-12 bg-primary hover:bg-primary/90" disabled={manualProduct.isPending}>
+                  {manualProduct.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Continue"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {step === "setup" && product && (
+        <div className="animate-in fade-in slide-in-from-bottom-4">
+          <div className="mb-10 flex items-center justify-between">
+            <div>
+              <h2 className="text-3xl font-serif text-primary mb-2">Compose Your Look</h2>
+              <p className="text-muted-foreground font-light">Select the garment image and your reference photo.</p>
+            </div>
+            <Button variant="ghost" onClick={resetFlow}>Cancel</Button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-24">
+            {/* Left: Product */}
+            <div className="space-y-6">
+              <div className="flex items-center gap-3 border-b border-border/50 pb-4">
+                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-serif">1</div>
+                <h3 className="text-xl font-medium">The Garment</h3>
+              </div>
+              
+              <div className="bg-white p-4 border border-border/50">
+                <div className="aspect-[3/4] bg-muted mb-4 relative overflow-hidden">
+                   <img src={selectedProductImage} alt={product.productName} className="w-full h-full object-cover" />
+                </div>
+                <h4 className="font-serif text-lg leading-tight mb-1 line-clamp-1">{product.productName}</h4>
+                <p className="text-xs text-muted-foreground uppercase tracking-wider">{product.retailerName}</p>
+                
+                {product.imageUrls.length > 1 && (
+                  <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
+                    {product.imageUrls.map((url, i) => (
+                      <button 
+                        key={i} 
+                        onClick={() => setSelectedProductImage(url)}
+                        className={`w-16 h-20 shrink-0 border transition-all ${selectedProductImage === url ? 'border-primary ring-1 ring-primary ring-offset-1' : 'border-transparent opacity-60 hover:opacity-100'}`}
+                      >
+                        <img src={url} className="w-full h-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Right: Reference Photo */}
+            <div className="space-y-6 flex flex-col">
+              <div className="flex items-center gap-3 border-b border-border/50 pb-4">
+                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-serif">2</div>
+                <h3 className="text-xl font-medium">Your Photo</h3>
+              </div>
+              
+              <div className="flex-1 flex flex-col">
+                {isLoadingPhotos ? (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="aspect-[3/4] bg-muted animate-pulse border border-border/50" />
+                    <div className="aspect-[3/4] bg-muted animate-pulse border border-border/50" />
+                  </div>
+                ) : photos.length === 0 ? (
+                  <div className="flex-1 flex flex-col items-center justify-center border border-dashed border-border/60 bg-white/30 p-8 text-center min-h-[300px]">
+                    <p className="text-muted-foreground font-light mb-4">You need at least one reference photo.</p>
+                    <Button asChild variant="outline" className="rounded-none border-border/80">
+                      <Link href="/profile">Upload in Profile</Link>
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {photos.map(photo => (
+                      <button 
+                        key={photo.id}
+                        onClick={() => setSelectedPhotoId(photo.id)}
+                        className={`relative aspect-[3/4] bg-muted border overflow-hidden transition-all duration-300 ${selectedPhotoId === photo.id ? 'border-primary ring-2 ring-primary ring-offset-2 scale-[0.98]' : 'border-border/50 hover:border-primary/50'}`}
+                      >
+                        <StorageImage objectPath={photo.objectPath} className="w-full h-full object-cover" />
+                        {selectedPhotoId === photo.id && (
+                          <div className="absolute top-2 right-2 w-6 h-6 bg-primary rounded-full flex items-center justify-center text-white shadow-md animate-in zoom-in">
+                            <Check className="w-3 h-3" />
+                          </div>
+                        )}
+                        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-2 pt-6">
+                           <span className="text-[10px] text-white uppercase tracking-wider">{photo.label}</span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="mt-auto pt-8">
+                  <Button 
+                    className="w-full rounded-none h-14 text-base bg-primary hover:bg-primary/90 transition-all shadow-lg"
+                    onClick={handleGenerate}
+                    disabled={!selectedPhotoId || createGeneration.isPending}
+                  >
+                    {createGeneration.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Sparkles className="w-4 h-4 mr-2" /> Generate Preview</>}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {step === "result" && generationId && product && (
+        <GenerationResult 
+          generationId={generationId} 
+          product={product}
+          onReset={resetFlow} 
+        />
+      )}
+
+    </div>
+  );
+}
