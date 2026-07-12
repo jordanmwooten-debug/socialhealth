@@ -25,8 +25,6 @@ export interface Profile {
   /** @nullable */
   bottomSize: string | null;
   profileVersion: number;
-  generationsToday: number;
-  dailyGenerationLimit: number;
   createdAt: Date;
   updatedAt: Date;
 }

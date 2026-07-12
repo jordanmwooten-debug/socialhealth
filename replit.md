@@ -39,7 +39,7 @@ Aline is an AI virtual try-on shopping companion: paste a product link from almo
 - **Saved looks are a boolean flag**, not a separate table — a `generations.saved` column, to avoid schema duplication. `GET /looks` filters generations where `saved = true`.
 - **Generic retailer-agnostic product import**: `productImportAdapter.ts` accepts any HTTPS product URL (no per-retailer hostname allowlist) and extracts product details via standard JSON-LD `Product` schema and OpenGraph metadata, which most e-commerce platforms publish regardless of the underlying store software. `retailerId`/`retailerName` are derived from the page's JSON-LD brand, `og:site_name`, or the URL hostname as a fallback.
 - **Product import safety without a hostname allowlist**: HTTPS-only, DNS-resolved and checked against private/loopback IP ranges on every hop, and redirects are followed manually (re-validated at each redirect) rather than via `fetch`'s automatic redirect handling — this is what keeps arbitrary-URL import safe from SSRF despite not restricting to a fixed set of retailers. Sites with heavy anti-bot protection or JS-rendered product pages may still fail to extract (timeout or missing JSON-LD); extraction failures return 422 so the frontend falls back to a manual entry form.
-- **Daily generation limit** (10/day) is enforced server-side via a `usageEvents` table and surfaced as computed `generationsToday` / `dailyGenerationLimit` fields on the `Profile` response, rather than a separate endpoint.
+- **No daily generation limit** — generations are unlimited. A `usageEvents` table still records each generation for analytics, but nothing gates on it.
 
 ## Product
 

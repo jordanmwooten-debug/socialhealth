@@ -15,12 +15,7 @@ import {
   SaveGenerationResponse,
   ListSavedLooksResponse,
 } from "@workspace/api-zod";
-import {
-  DAILY_GENERATION_LIMIT,
-  getGenerationsToday,
-  getOrCreateProfile,
-  recordGenerationUsage,
-} from "../lib/profileService";
+import { getOrCreateProfile, recordGenerationUsage } from "../lib/profileService";
 import { TRY_ON_PROVIDER_ID, runTryOnGeneration } from "../lib/tryOnProvider";
 
 const router: IRouter = Router();
@@ -45,10 +40,6 @@ async function startGeneration(
   }
 
   const profile = await getOrCreateProfile();
-  const generationsToday = await getGenerationsToday(profile.id);
-  if (generationsToday >= DAILY_GENERATION_LIMIT) {
-    return { limitReached: true as const };
-  }
 
   const [generation] = await db
     .insert(generationsTable)
@@ -101,10 +92,6 @@ router.post("/generations", async (req, res): Promise<void> => {
   const result = await startGeneration(productId, imageUrl, referencePhotoId, quality);
   if ("error" in result) {
     res.status(400).json({ error: result.error });
-    return;
-  }
-  if ("limitReached" in result) {
-    res.status(429).json({ error: "Daily generation limit reached", code: "limit_reached" });
     return;
   }
 
@@ -181,10 +168,6 @@ router.post("/generations/:id/regenerate", async (req, res): Promise<void> => {
   );
   if ("error" in result) {
     res.status(404).json({ error: result.error });
-    return;
-  }
-  if ("limitReached" in result) {
-    res.status(429).json({ error: "Daily generation limit reached", code: "limit_reached" });
     return;
   }
 

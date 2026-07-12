@@ -1,7 +1,4 @@
 import { db, profilesTable, usageEventsTable, type Profile } from "@workspace/db";
-import { and, eq, sql } from "drizzle-orm";
-
-export const DAILY_GENERATION_LIMIT = 10;
 
 function todayDateString(): string {
   return new Date().toISOString().slice(0, 10);
@@ -21,21 +18,10 @@ export async function getOrCreateProfile(): Promise<Profile> {
   return created;
 }
 
-export async function getGenerationsToday(profileId: number): Promise<number> {
-  const [row] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(usageEventsTable)
-    .where(
-      and(
-        eq(usageEventsTable.profileId, profileId),
-        eq(usageEventsTable.eventDate, todayDateString()),
-        eq(usageEventsTable.eventType, "generation"),
-      ),
-    );
-
-  return row?.count ?? 0;
-}
-
+/**
+ * Kept for usage analytics even though there is no daily generation limit --
+ * lets us see generation volume over time without gating anything on it.
+ */
 export async function recordGenerationUsage(profileId: number): Promise<void> {
   await db.insert(usageEventsTable).values({
     profileId,
@@ -45,10 +31,5 @@ export async function recordGenerationUsage(profileId: number): Promise<void> {
 }
 
 export async function toProfileResponse(profile: Profile) {
-  const generationsToday = await getGenerationsToday(profile.id);
-  return {
-    ...profile,
-    generationsToday,
-    dailyGenerationLimit: DAILY_GENERATION_LIMIT,
-  };
+  return profile;
 }
