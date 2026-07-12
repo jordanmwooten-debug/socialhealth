@@ -28,7 +28,7 @@ export default function Home() {
           </h1>
           
           <p className="text-lg md:text-xl text-muted-foreground max-w-2xl font-light leading-relaxed">
-            Aline is your personal styling assistant. Provide a link to any House of CB product, upload your reference photos, and instantly preview how it looks on your body.
+            Aline is your personal styling assistant. Provide a link to any product, upload your reference photos, and instantly preview how it looks on your body.
           </p>
           
           <div className="flex flex-col sm:flex-row items-center gap-4 pt-8">
@@ -63,7 +63,7 @@ export default function Home() {
             <div className="flex flex-col items-center text-center space-y-4">
               <div className="w-16 h-16 rounded-full border border-border flex items-center justify-center text-xl font-serif text-primary">2</div>
               <h3 className="text-xl font-medium">The Product</h3>
-              <p className="text-muted-foreground font-light leading-relaxed">Paste a House of CB URL. Aline extracts the product details and imagery automatically.</p>
+              <p className="text-muted-foreground font-light leading-relaxed">Paste a product URL from almost any retailer. Aline extracts the product details and imagery automatically.</p>
             </div>
             <div className="flex flex-col items-center text-center space-y-4">
               <div className="w-16 h-16 rounded-full border border-border flex items-center justify-center text-xl font-serif text-primary">3</div>

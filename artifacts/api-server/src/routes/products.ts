@@ -9,7 +9,7 @@ import {
   GetProductParams,
   GetProductResponse,
 } from "@workspace/api-zod";
-import { importFromHouseOfCb, ProductImportError } from "../lib/houseOfCbAdapter";
+import { importProduct, ProductImportError } from "../lib/productImportAdapter";
 
 const router: IRouter = Router();
 
@@ -22,7 +22,7 @@ router.post("/products/import", async (req, res): Promise<void> => {
 
   let extracted;
   try {
-    extracted = await importFromHouseOfCb(parsed.data.url);
+    extracted = await importProduct(parsed.data.url);
   } catch (error) {
     if (error instanceof ProductImportError) {
       req.log.warn({ err: error }, "Product import failed");
