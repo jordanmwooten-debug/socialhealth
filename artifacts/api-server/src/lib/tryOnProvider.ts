@@ -1,5 +1,6 @@
 import { db, generationsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import sharp from "sharp";
 import { generateComposite } from "@workspace/integrations-gemini-ai/image";
 import { ObjectStorageService } from "./objectStorage";
 import { fetchImageSafely } from "./productImportAdapter";
@@ -19,9 +20,21 @@ export const TRY_ON_PROVIDER_ID = "gemini-nanobanana-v1";
 
 const objectStorageService = new ObjectStorageService();
 
+/**
+ * Bakes in EXIF orientation (auto-rotates pixels to match how the photo
+ * displays) and strips the orientation tag. Gemini's image model reads raw
+ * pixel data and ignores EXIF orientation metadata, so a photo taken in
+ * portrait but stored with a rotate-90 EXIF flag would otherwise be handed
+ * to the model sideways -- producing a sideways composite.
+ */
+async function normalizeOrientation(buffer: Buffer, mimeType: string): Promise<{ data: string; mimeType: string }> {
+  const normalized = await sharp(buffer).rotate().toBuffer();
+  return { data: normalized.toString("base64"), mimeType };
+}
+
 async function fetchImageAsBase64(url: string): Promise<{ data: string; mimeType: string }> {
   const { buffer, contentType } = await fetchImageSafely(url);
-  return { data: buffer.toString("base64"), mimeType: contentType };
+  return normalizeOrientation(buffer, contentType);
 }
 
 const COMPOSITE_PROMPT =
@@ -49,10 +62,9 @@ export function runTryOnGeneration(
         .where(eq(generationsTable.id, generationId));
 
       const [personImage, garmentImage] = await Promise.all([
-        objectStorageService.downloadEntityBuffer(referencePhotoObjectPath).then((r) => ({
-          data: r.buffer.toString("base64"),
-          mimeType: r.contentType,
-        })),
+        objectStorageService
+          .downloadEntityBuffer(referencePhotoObjectPath)
+          .then((r) => normalizeOrientation(r.buffer, r.contentType)),
         fetchImageAsBase64(garmentImageUrl),
       ]);
 
