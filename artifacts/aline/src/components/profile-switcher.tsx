@@ -66,9 +66,16 @@ export function ProfileSwitcher() {
     );
   };
 
+  const trimmedNewName = newProfileName.trim();
+  const isDuplicateName = profiles.some(
+    (p) => p.name.trim().toLowerCase() === trimmedNewName.toLowerCase(),
+  );
+
   const handleCreate = () => {
+    if (!trimmedNewName || isDuplicateName) return;
+
     createProfile.mutate(
-      { data: { name: newProfileName.trim() || undefined } },
+      { data: { name: trimmedNewName } },
       {
         onSuccess: () => {
           invalidateProfileScopedQueries();
@@ -76,8 +83,13 @@ export function ProfileSwitcher() {
           setNewProfileName("");
           toast({ title: "Profile created" });
         },
-        onError: () => {
-          toast({ title: "Error", description: "Could not create profile.", variant: "destructive" });
+        onError: (err: any) => {
+          const serverMessage: string | undefined = err?.data?.error;
+          toast({
+            title: err?.status === 409 ? "Name already used" : "Error",
+            description: serverMessage || "Could not create profile.",
+            variant: "destructive",
+          });
         },
       },
     );
@@ -120,18 +132,27 @@ export function ProfileSwitcher() {
           <DialogHeader>
             <DialogTitle className="font-serif text-xl">New Profile</DialogTitle>
           </DialogHeader>
-          <Input
-            value={newProfileName}
-            onChange={(e) => setNewProfileName(e.target.value)}
-            placeholder="e.g. Mom, Work, Everyday"
-            className="rounded-none bg-white"
-            autoFocus
-          />
+          <div className="space-y-1.5">
+            <Input
+              value={newProfileName}
+              onChange={(e) => setNewProfileName(e.target.value)}
+              placeholder="e.g. Mom, Work, Everyday"
+              className="rounded-none bg-white"
+              autoFocus
+            />
+            {isDuplicateName && (
+              <p className="text-xs text-destructive">You already have a profile named "{trimmedNewName}".</p>
+            )}
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsCreateOpen(false)} className="rounded-none">
               Cancel
             </Button>
-            <Button onClick={handleCreate} disabled={createProfile.isPending} className="rounded-none bg-primary hover:bg-primary/90">
+            <Button
+              onClick={handleCreate}
+              disabled={createProfile.isPending || !trimmedNewName || isDuplicateName}
+              className="rounded-none bg-primary hover:bg-primary/90"
+            >
               {createProfile.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create"}
             </Button>
           </DialogFooter>

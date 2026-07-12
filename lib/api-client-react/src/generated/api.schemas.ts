@@ -57,7 +57,7 @@ export interface ProfileUpdate {
 
 export interface ProfileInput {
   /** @minLength 1 */
-  name?: string;
+  name: string;
 }
 
 export interface ReferencePhoto {

@@ -3,6 +3,7 @@ import { db, profilesTable, usersTable, usageEventsTable, type Profile } from "@
 
 export class ProfileNotFoundError extends Error {}
 export class LastProfileError extends Error {}
+export class DuplicateProfileNameError extends Error {}
 
 function todayDateString(): string {
   return new Date().toISOString().slice(0, 10);
@@ -26,6 +27,30 @@ async function createProfileRow(userId: string, name?: string): Promise<Profile>
     .values({ userId, name: name?.trim() || "My Profile" })
     .returning();
   return created;
+}
+
+/**
+ * Profile names only need to be unique within an account (they're shown in
+ * a per-account switcher), so the check is scoped to `userId` rather than
+ * global. Comparison is case-insensitive so "Mom" and "mom" still collide.
+ */
+async function assertUniqueProfileName(
+  userId: string,
+  name: string,
+  excludeProfileId?: number,
+): Promise<void> {
+  const existing = await db
+    .select()
+    .from(profilesTable)
+    .where(eq(profilesTable.userId, userId));
+
+  const normalized = name.trim().toLowerCase();
+  const collision = existing.find(
+    (p) => p.id !== excludeProfileId && p.name.trim().toLowerCase() === normalized,
+  );
+  if (collision) {
+    throw new DuplicateProfileNameError(`You already have a profile named "${name.trim()}"`);
+  }
 }
 
 /**
@@ -77,8 +102,9 @@ export async function getProfileForUser(userId: string, profileId: number): Prom
   return profile;
 }
 
-export async function createProfile(userId: string, name?: string): Promise<Profile> {
+export async function createProfile(userId: string, name: string): Promise<Profile> {
   await ensureUserRecord(userId);
+  await assertUniqueProfileName(userId, name);
   const profile = await createProfileRow(userId, name);
 
   // If this is the account's first profile, make it active immediately.
@@ -96,6 +122,10 @@ export async function updateProfile(
   updates: Partial<Omit<Profile, "id" | "userId" | "createdAt" | "updatedAt" | "profileVersion">>,
 ): Promise<Profile> {
   const profile = await getProfileForUser(userId, profileId);
+
+  if (updates.name != null) {
+    await assertUniqueProfileName(userId, updates.name, profile.id);
+  }
 
   const [updated] = await db
     .update(profilesTable)
