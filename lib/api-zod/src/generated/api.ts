@@ -18,10 +18,12 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
- * @summary Get the demo profile (auto-created on first access)
+ * @summary Get the signed-in account's active profile (auto-created on first access)
  */
 export const GetProfileResponse = zod.object({
   "id": zod.number(),
+  "name": zod.string(),
+  "isActive": zod.boolean(),
   "firstName": zod.string().nullable(),
   "height": zod.string().nullable(),
   "bust": zod.string().nullable(),
@@ -37,9 +39,13 @@ export const GetProfileResponse = zod.object({
 
 
 /**
- * @summary Update profile fields
+ * @summary Update the active profile's fields
  */
+
+
+
 export const UpdateProfileBody = zod.object({
+  "name": zod.string().min(1).optional(),
   "firstName": zod.string().nullish(),
   "height": zod.string().nullish(),
   "bust": zod.string().nullish(),
@@ -52,6 +58,8 @@ export const UpdateProfileBody = zod.object({
 
 export const UpdateProfileResponse = zod.object({
   "id": zod.number(),
+  "name": zod.string(),
+  "isActive": zod.boolean(),
   "firstName": zod.string().nullable(),
   "height": zod.string().nullable(),
   "bust": zod.string().nullable(),
@@ -67,9 +75,134 @@ export const UpdateProfileResponse = zod.object({
 
 
 /**
- * @summary Delete the profile and all associated data (photos, generations, feedback)
+ * @summary Delete the active profile and all associated data (photos, generations, feedback)
  */
 export const DeleteProfileResponse = zod.void()
+
+
+/**
+ * @summary List all profiles owned by the signed-in account
+ */
+export const ListProfilesResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "isActive": zod.boolean(),
+  "firstName": zod.string().nullable(),
+  "height": zod.string().nullable(),
+  "bust": zod.string().nullable(),
+  "waist": zod.string().nullable(),
+  "hips": zod.string().nullable(),
+  "dressSize": zod.string().nullable(),
+  "topSize": zod.string().nullable(),
+  "bottomSize": zod.string().nullable(),
+  "profileVersion": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListProfilesResponse = zod.array(ListProfilesResponseItem)
+
+
+/**
+ * @summary Create a new profile for the signed-in account
+ */
+
+
+
+export const CreateProfileBody = zod.object({
+  "name": zod.string().min(1).optional()
+})
+
+export const CreateProfileResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "isActive": zod.boolean(),
+  "firstName": zod.string().nullable(),
+  "height": zod.string().nullable(),
+  "bust": zod.string().nullable(),
+  "waist": zod.string().nullable(),
+  "hips": zod.string().nullable(),
+  "dressSize": zod.string().nullable(),
+  "topSize": zod.string().nullable(),
+  "bottomSize": zod.string().nullable(),
+  "profileVersion": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Rename or update a specific profile owned by the signed-in account
+ */
+export const UpdateProfileByIdParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+
+
+export const UpdateProfileByIdBody = zod.object({
+  "name": zod.string().min(1).optional(),
+  "firstName": zod.string().nullish(),
+  "height": zod.string().nullish(),
+  "bust": zod.string().nullish(),
+  "waist": zod.string().nullish(),
+  "hips": zod.string().nullish(),
+  "dressSize": zod.string().nullish(),
+  "topSize": zod.string().nullish(),
+  "bottomSize": zod.string().nullish()
+})
+
+export const UpdateProfileByIdResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "isActive": zod.boolean(),
+  "firstName": zod.string().nullable(),
+  "height": zod.string().nullable(),
+  "bust": zod.string().nullable(),
+  "waist": zod.string().nullable(),
+  "hips": zod.string().nullable(),
+  "dressSize": zod.string().nullable(),
+  "topSize": zod.string().nullable(),
+  "bottomSize": zod.string().nullable(),
+  "profileVersion": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete a specific profile owned by the signed-in account
+ */
+export const DeleteProfileByIdParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteProfileByIdResponse = zod.void()
+
+
+/**
+ * @summary Set a specific profile as the account's active profile
+ */
+export const ActivateProfileParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ActivateProfileResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "isActive": zod.boolean(),
+  "firstName": zod.string().nullable(),
+  "height": zod.string().nullable(),
+  "bust": zod.string().nullable(),
+  "waist": zod.string().nullable(),
+  "hips": zod.string().nullable(),
+  "dressSize": zod.string().nullable(),
+  "topSize": zod.string().nullable(),
+  "bottomSize": zod.string().nullable(),
+  "profileVersion": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
 
 
 /**
@@ -203,6 +336,26 @@ export const GetProductResponse = zod.object({
 
 
 /**
+ * @summary List every generation (any status, saved or not) for the active profile, newest first
+ */
+export const ListGenerationsResponseItem = zod.object({
+  "id": zod.number(),
+  "productId": zod.number(),
+  "productName": zod.string(),
+  "retailerName": zod.string(),
+  "canonicalUrl": zod.string(),
+  "originalImageUrl": zod.string(),
+  "generatedImageUrl": zod.string().nullable(),
+  "status": zod.enum(['queued', 'processing', 'completed', 'failed', 'cancelled']),
+  "errorMessage": zod.string().nullable(),
+  "saved": zod.boolean(),
+  "quality": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+export const ListGenerationsResponse = zod.array(ListGenerationsResponseItem)
+
+
+/**
  * @summary Request a try-on generation for a product image (returns a cached result immediately if available)
  */
 
@@ -217,11 +370,13 @@ export const CreateGenerationBody = zod.object({
 
 export const CreateGenerationResponse = zod.object({
   "id": zod.number(),
+  "profileId": zod.number(),
   "productId": zod.number(),
   "originalImageUrl": zod.string(),
   "generatedImageUrl": zod.string().nullable(),
   "providerId": zod.string(),
   "status": zod.enum(['queued', 'processing', 'completed', 'failed', 'cancelled']),
+  "errorMessage": zod.string().nullable(),
   "cached": zod.boolean(),
   "saved": zod.boolean(),
   "quality": zod.string(),
@@ -239,11 +394,13 @@ export const GetGenerationParams = zod.object({
 
 export const GetGenerationResponse = zod.object({
   "id": zod.number(),
+  "profileId": zod.number(),
   "productId": zod.number(),
   "originalImageUrl": zod.string(),
   "generatedImageUrl": zod.string().nullable(),
   "providerId": zod.string(),
   "status": zod.enum(['queued', 'processing', 'completed', 'failed', 'cancelled']),
+  "errorMessage": zod.string().nullable(),
   "cached": zod.boolean(),
   "saved": zod.boolean(),
   "quality": zod.string(),
@@ -271,11 +428,13 @@ export const RegenerateGenerationParams = zod.object({
 
 export const RegenerateGenerationResponse = zod.object({
   "id": zod.number(),
+  "profileId": zod.number(),
   "productId": zod.number(),
   "originalImageUrl": zod.string(),
   "generatedImageUrl": zod.string().nullable(),
   "providerId": zod.string(),
   "status": zod.enum(['queued', 'processing', 'completed', 'failed', 'cancelled']),
+  "errorMessage": zod.string().nullable(),
   "cached": zod.boolean(),
   "saved": zod.boolean(),
   "quality": zod.string(),
@@ -293,11 +452,13 @@ export const CancelGenerationParams = zod.object({
 
 export const CancelGenerationResponse = zod.object({
   "id": zod.number(),
+  "profileId": zod.number(),
   "productId": zod.number(),
   "originalImageUrl": zod.string(),
   "generatedImageUrl": zod.string().nullable(),
   "providerId": zod.string(),
   "status": zod.enum(['queued', 'processing', 'completed', 'failed', 'cancelled']),
+  "errorMessage": zod.string().nullable(),
   "cached": zod.boolean(),
   "saved": zod.boolean(),
   "quality": zod.string(),
@@ -315,11 +476,13 @@ export const SaveGenerationParams = zod.object({
 
 export const SaveGenerationResponse = zod.object({
   "id": zod.number(),
+  "profileId": zod.number(),
   "productId": zod.number(),
   "originalImageUrl": zod.string(),
   "generatedImageUrl": zod.string().nullable(),
   "providerId": zod.string(),
   "status": zod.enum(['queued', 'processing', 'completed', 'failed', 'cancelled']),
+  "errorMessage": zod.string().nullable(),
   "cached": zod.boolean(),
   "saved": zod.boolean(),
   "quality": zod.string(),

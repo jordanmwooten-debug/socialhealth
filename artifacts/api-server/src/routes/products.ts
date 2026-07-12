@@ -10,8 +10,11 @@ import {
   GetProductResponse,
 } from "@workspace/api-zod";
 import { importProduct, fetchImageSafely, ProductImportError } from "../lib/productImportAdapter";
+import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
+
+router.use(requireAuth);
 
 router.post("/products/import", async (req, res): Promise<void> => {
   const parsed = ImportProductBody.safeParse(req.body);

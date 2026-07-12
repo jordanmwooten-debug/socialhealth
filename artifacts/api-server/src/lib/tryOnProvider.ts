@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { generateComposite } from "@workspace/integrations-gemini-ai/image";
 import { ObjectStorageService } from "./objectStorage";
-import { fetchImageSafely } from "./productImportAdapter";
+import { fetchImageSafely, ProductImportError } from "./productImportAdapter";
 
 /**
  * Real AI try-on provider using Gemini's multimodal image model. Composites
@@ -132,6 +132,31 @@ const COMPOSITE_PROMPTS: Record<ItemType, string> = {
     OUTPUT_INSTRUCTIONS,
 };
 
+/**
+ * Turns a caught error into a short, human-readable reason to show the
+ * customer alongside the "Try again" action. Falls back to a generic
+ * message for unrecognized failure shapes rather than leaking raw
+ * stack/library error text.
+ */
+function describeGenerationFailure(err: unknown): string {
+  if (err instanceof ProductImportError) {
+    return `We couldn't load the garment image: ${err.message}`;
+  }
+  if (err instanceof Error) {
+    const message = err.message.toLowerCase();
+    if (message.includes("timeout") || message.includes("timed out")) {
+      return "The AI image generator took too long to respond. Please try again.";
+    }
+    if (message.includes("safety") || message.includes("blocked") || message.includes("policy")) {
+      return "The AI generator declined to process this image pair. Try a different photo or product image.";
+    }
+    if (message.includes("rate limit") || message.includes("429")) {
+      return "The AI generator is temporarily busy. Please try again in a moment.";
+    }
+  }
+  return "The AI generator couldn't produce a result for this photo and product combination. Please try again, or use a clearer reference photo.";
+}
+
 export function runTryOnGeneration(
   generationId: number,
   referencePhotoObjectPath: string,
@@ -180,7 +205,7 @@ export function runTryOnGeneration(
       console.error("Try-on generation failed", err);
       await db
         .update(generationsTable)
-        .set({ status: "failed" })
+        .set({ status: "failed", errorMessage: describeGenerationFailure(err) })
         .where(eq(generationsTable.id, generationId));
     }
   })();

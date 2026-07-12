@@ -9,12 +9,15 @@ import type { TryOnGenerationStatus } from './tryOnGenerationStatus';
 
 export interface TryOnGeneration {
   id: number;
+  profileId: number;
   productId: number;
   originalImageUrl: string;
   /** @nullable */
   generatedImageUrl: string | null;
   providerId: string;
   status: TryOnGenerationStatus;
+  /** @nullable */
+  errorMessage: string | null;
   cached: boolean;
   saved: boolean;
   quality: string;

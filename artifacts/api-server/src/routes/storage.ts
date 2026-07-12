@@ -9,6 +9,7 @@ import {
   ObjectNotFoundError,
   ObjectStorageService,
 } from '../lib/objectStorage';
+import { requireAuth } from '../middlewares/requireAuth';
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -20,12 +21,12 @@ const objectStorageService = new ObjectStorageService();
  * The client sends JSON metadata (name, size, contentType) — NOT the file.
  * Then uploads the file directly to the returned presigned URL.
  *
- * NOTE: Aline has no login/auth in this MVP (single implicit demo profile),
- * so this endpoint is intentionally left open rather than gated behind
- * `req.isAuthenticated()`. This is an accepted MVP limitation — see replit.md.
+ * Requires a signed-in account: uploaded reference photos are private,
+ * per-profile data.
  */
 router.post(
   '/storage/uploads/request-url',
+  requireAuth,
   async (req: Request, res: Response) => {
     const parsed = RequestUploadUrlBody.safeParse(req.body);
     if (!parsed.success) {
@@ -96,32 +97,19 @@ router.get(
 /**
  * GET /storage/objects/*
  *
- * Serve object entities from PRIVATE_OBJECT_DIR.
- * These are served from a separate path from /public-objects and can optionally
- * be protected with authentication or ACL checks based on the use case.
+ * Serve object entities from PRIVATE_OBJECT_DIR. Requires a signed-in
+ * account -- these are private reference photos and generated try-on
+ * images. Fine-grained per-owner ACL checks are not implemented; any
+ * signed-in account may fetch by object path, matching this app's existing
+ * (unguessable UUID-based) object path model.
  */
-router.get('/storage/objects/*path', async (req: Request, res: Response) => {
+router.get('/storage/objects/*path', requireAuth, async (req: Request, res: Response) => {
   try {
     const raw = req.params.path;
     const wildcardPath = Array.isArray(raw) ? raw.join('/') : raw;
     const objectPath = `/objects/${wildcardPath}`;
     const objectFile =
       await objectStorageService.getObjectEntityFile(objectPath);
-
-    // --- Protected route example (uncomment when using replit-auth) ---
-    // if (!req.isAuthenticated()) {
-    //   res.status(401).json({ error: "Unauthorized" });
-    //   return;
-    // }
-    // const canAccess = await objectStorageService.canAccessObjectEntity({
-    //   userId: req.user.id,
-    //   objectFile,
-    //   requestedPermission: ObjectPermission.READ,
-    // });
-    // if (!canAccess) {
-    //   res.status(403).json({ error: "Forbidden" });
-    //   return;
-    // }
 
     const response = await objectStorageService.downloadObject(objectFile);
 

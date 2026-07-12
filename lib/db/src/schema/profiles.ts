@@ -4,6 +4,8 @@ import { z } from "zod/v4";
 
 export const profilesTable = pgTable("profiles", {
   id: serial("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  name: text("name").notNull().default("My Profile"),
   firstName: text("first_name"),
   height: text("height"),
   bust: text("bust"),

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useGetStorageObject } from "@workspace/api-client-react";
+import { useGetStorageObject, getGetStorageObjectQueryKey } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +19,7 @@ export function StorageImage({ objectPath, className, fallback, ...props }: Stor
 
   const { data: blob, isLoading, isError } = useGetStorageObject(relativeObjectPath, {
     query: {
+      queryKey: getGetStorageObjectQueryKey(relativeObjectPath),
       enabled: !!objectPath,
       staleTime: 1000 * 60 * 60, // 1 hour
     }
@@ -30,6 +31,7 @@ export function StorageImage({ objectPath, className, fallback, ...props }: Stor
       setObjectUrl(url);
       return () => URL.revokeObjectURL(url);
     }
+    return undefined;
   }, [blob]);
 
   if (isLoading) {

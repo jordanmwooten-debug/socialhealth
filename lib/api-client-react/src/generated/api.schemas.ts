@@ -11,6 +11,8 @@ export interface HealthStatus {
 
 export interface Profile {
   id: number;
+  name: string;
+  isActive: boolean;
   /** @nullable */
   firstName: string | null;
   /** @nullable */
@@ -33,6 +35,8 @@ export interface Profile {
 }
 
 export interface ProfileUpdate {
+  /** @minLength 1 */
+  name?: string;
   /** @nullable */
   firstName?: string | null;
   /** @nullable */
@@ -49,6 +53,11 @@ export interface ProfileUpdate {
   topSize?: string | null;
   /** @nullable */
   bottomSize?: string | null;
+}
+
+export interface ProfileInput {
+  /** @minLength 1 */
+  name?: string;
 }
 
 export interface ReferencePhoto {
@@ -126,17 +135,48 @@ export const TryOnGenerationStatus = {
 
 export interface TryOnGeneration {
   id: number;
+  profileId: number;
   productId: number;
   originalImageUrl: string;
   /** @nullable */
   generatedImageUrl: string | null;
   providerId: string;
   status: TryOnGenerationStatus;
+  /** @nullable */
+  errorMessage: string | null;
   cached: boolean;
   saved: boolean;
   quality: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export type GenerationHistoryItemStatus = typeof GenerationHistoryItemStatus[keyof typeof GenerationHistoryItemStatus];
+
+
+export const GenerationHistoryItemStatus = {
+  queued: 'queued',
+  processing: 'processing',
+  completed: 'completed',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface GenerationHistoryItem {
+  id: number;
+  productId: number;
+  productName: string;
+  retailerName: string;
+  canonicalUrl: string;
+  originalImageUrl: string;
+  /** @nullable */
+  generatedImageUrl: string | null;
+  status: GenerationHistoryItemStatus;
+  /** @nullable */
+  errorMessage: string | null;
+  saved: boolean;
+  quality: string;
+  createdAt: string;
 }
 
 export type GenerationInputQuality = typeof GenerationInputQuality[keyof typeof GenerationInputQuality];

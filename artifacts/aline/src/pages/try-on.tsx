@@ -7,9 +7,11 @@ import {
   useGetGeneration,
   useSaveGeneration,
   useCreateFeedback,
+  useRegenerateGeneration,
+  getGetGenerationQueryKey,
   Product,
   TryOnGeneration,
-  FeedbackInputCategory
+  FeedbackInputCategory,
 } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -27,14 +29,17 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 function GenerationResult({ 
   generationId, 
   onReset,
+  onRetry,
   product
 }: { 
   generationId: number; 
   onReset: () => void;
+  onRetry: (newGenerationId: number) => void;
   product: Product;
 }) {
   const { data: gen, isLoading, isError } = useGetGeneration(generationId, {
     query: {
+      queryKey: getGetGenerationQueryKey(generationId),
       refetchInterval: (query) => {
         // Stop polling if completed, failed, or cancelled
         if (query.state.data && ['completed', 'failed', 'cancelled'].includes(query.state.data.status)) {
@@ -48,6 +53,8 @@ function GenerationResult({
   const { toast } = useToast();
   const saveGeneration = useSaveGeneration();
   const createFeedback = useCreateFeedback();
+  const regenerate = useRegenerateGeneration();
+  const [isRetrying, setIsRetrying] = useState(false);
 
   const [isSaved, setIsSaved] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
@@ -101,12 +108,41 @@ function GenerationResult({
   }
 
   if (gen.status === 'failed') {
+    const handleRetry = () => {
+      setIsRetrying(true);
+      regenerate.mutate(
+        { id: gen.id },
+        {
+          onSuccess: (newGen) => {
+            setIsRetrying(false);
+            onRetry(newGen.id);
+          },
+          onError: (err: any) => {
+            setIsRetrying(false);
+            toast({
+              title: "Retry failed",
+              description: err?.data?.error || "Could not start a new attempt. Please try again.",
+              variant: "destructive",
+            });
+          },
+        },
+      );
+    };
+
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] text-center max-w-md mx-auto">
         <AlertCircle className="w-10 h-10 text-destructive mb-4" />
         <h3 className="font-serif text-2xl mb-2">Generation Failed</h3>
-        <p className="text-muted-foreground font-light mb-8">We couldn't process this image. The garment might be too complex or the reference photo wasn't clear enough.</p>
-        <Button onClick={onReset} variant="outline" className="rounded-none h-12 px-8">Try another</Button>
+        <p className="text-muted-foreground font-light mb-8">
+          {gen.errorMessage || "We couldn't process this image. The garment might be too complex or the reference photo wasn't clear enough."}
+        </p>
+        <div className="flex gap-4">
+          <Button onClick={handleRetry} disabled={isRetrying} className="rounded-none h-12 px-8 bg-primary hover:bg-primary/90">
+            {isRetrying ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+            Retry
+          </Button>
+          <Button onClick={onReset} variant="outline" className="rounded-none h-12 px-8">Start Over</Button>
+        </div>
       </div>
     );
   }
@@ -244,11 +280,25 @@ export default function TryOn() {
         setStep("setup");
       },
       onError: (err: any) => {
+        const serverMessage: string | undefined = err?.data?.error;
         if (err.status === 422) {
-          toast({ title: "Auto-import failed", description: "We couldn't extract the details. Please enter them manually." });
+          toast({
+            title: "Couldn't import that link",
+            description: serverMessage || "We couldn't extract the product details from that page. Please enter them manually or try a different link.",
+          });
           setStep("manual");
+        } else if (err.status === 429) {
+          toast({
+            title: "Too many attempts",
+            description: "You've hit the import rate limit. Wait a moment and try again.",
+            variant: "destructive",
+          });
         } else {
-          toast({ title: "Error", description: "Something went wrong. Try again.", variant: "destructive" });
+          toast({
+            title: "Import failed",
+            description: serverMessage || "Something went wrong reaching that store. Check the link and try again.",
+            variant: "destructive",
+          });
         }
       }
     });
@@ -270,6 +320,13 @@ export default function TryOn() {
         setProduct(prod);
         if (prod.imageUrls.length > 0) setSelectedProductImage(prod.imageUrls[0]);
         setStep("setup");
+      },
+      onError: (err: any) => {
+        toast({
+          title: "Couldn't save product",
+          description: err?.data?.error || "Please check the fields and try again.",
+          variant: "destructive",
+        });
       }
     });
   };
@@ -290,8 +347,12 @@ export default function TryOn() {
         setGenerationId(gen.id);
         setStep("result");
       },
-      onError: () => {
-        toast({ title: "Failed to start", description: "Could not start generation.", variant: "destructive" });
+      onError: (err: any) => {
+        toast({
+          title: "Failed to start",
+          description: err?.data?.error || "Could not start the generation. Please try again.",
+          variant: "destructive",
+        });
       }
     });
   };
@@ -470,6 +531,7 @@ export default function TryOn() {
           generationId={generationId} 
           product={product}
           onReset={resetFlow} 
+          onRetry={setGenerationId}
         />
       )}
 

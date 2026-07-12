@@ -11,7 +11,9 @@ tags:
   - name: health
     description: Health operations
   - name: profile
-    description: Demo user profile and reference photos
+    description: The signed-in account's active profile and its reference photos
+  - name: profiles
+    description: Managing the signed-in account's multiple try-on profiles
   - name: products
     description: Retailer product import
   - name: generations
@@ -41,7 +43,7 @@ paths:
     get:
       operationId: getProfile
       tags: [profile]
-      summary: Get the demo profile (auto-created on first access)
+      summary: Get the signed-in account's active profile (auto-created on first access)
       responses:
         "200":
           description: Profile
@@ -49,10 +51,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Profile"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
     patch:
       operationId: updateProfile
       tags: [profile]
-      summary: Update profile fields
+      summary: Update the active profile's fields
       requestBody:
         required: true
         content:
@@ -75,10 +83,123 @@ paths:
     delete:
       operationId: deleteProfile
       tags: [profile]
-      summary: Delete the profile and all associated data (photos, generations, feedback)
+      summary: Delete the active profile and all associated data (photos, generations, feedback)
       responses:
         "204":
           description: Deleted
+
+  /profiles:
+    get:
+      operationId: listProfiles
+      tags: [profiles]
+      summary: List all profiles owned by the signed-in account
+      responses:
+        "200":
+          description: Profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Profile"
+    post:
+      operationId: createProfile
+      tags: [profiles]
+      summary: Create a new profile for the signed-in account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileInput"
+      responses:
+        "201":
+          description: Created profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /profiles/{id}:
+    patch:
+      operationId: updateProfileById
+      tags: [profiles]
+      summary: Rename or update a specific profile owned by the signed-in account
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileUpdate"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      operationId: deleteProfileById
+      tags: [profiles]
+      summary: Delete a specific profile owned by the signed-in account
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /profiles/{id}/activate:
+    post:
+      operationId: activateProfile
+      tags: [profiles]
+      summary: Set a specific profile as the account's active profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Newly active profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 
   /profile/photos:
     get:
@@ -221,6 +342,19 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
 
   /generations:
+    get:
+      operationId: listGenerations
+      tags: [generations]
+      summary: List every generation (any status, saved or not) for the active profile, newest first
+      responses:
+        "200":
+          description: Generation history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GenerationHistoryItem"
     post:
       operationId: createGeneration
       tags: [generations]
@@ -498,6 +632,8 @@ components:
       type: object
       required:
         - id
+        - name
+        - isActive
         - firstName
         - height
         - bust
@@ -512,6 +648,10 @@ components:
       properties:
         id:
           type: integer
+        name:
+          type: string
+        isActive:
+          type: boolean
         firstName:
           type: ["string", "null"]
         height:
@@ -540,6 +680,9 @@ components:
     ProfileUpdate:
       type: object
       properties:
+        name:
+          type: string
+          minLength: 1
         firstName:
           type: ["string", "null"]
         height:
@@ -556,6 +699,13 @@ components:
           type: ["string", "null"]
         bottomSize:
           type: ["string", "null"]
+
+    ProfileInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
 
     ReferencePhoto:
       type: object
@@ -674,11 +824,13 @@ components:
       type: object
       required:
         - id
+        - profileId
         - productId
         - originalImageUrl
         - generatedImageUrl
         - providerId
         - status
+        - errorMessage
         - cached
         - saved
         - quality
@@ -686,6 +838,8 @@ components:
         - updatedAt
       properties:
         id:
+          type: integer
+        profileId:
           type: integer
         productId:
           type: integer
@@ -698,6 +852,8 @@ components:
         status:
           type: string
           enum: [queued, processing, completed, failed, cancelled]
+        errorMessage:
+          type: ["string", "null"]
         cached:
           type: boolean
         saved:
@@ -708,6 +864,49 @@ components:
           type: string
           format: date-time
         updatedAt:
+          type: string
+          format: date-time
+
+    GenerationHistoryItem:
+      type: object
+      required:
+        - id
+        - productId
+        - productName
+        - retailerName
+        - canonicalUrl
+        - originalImageUrl
+        - generatedImageUrl
+        - status
+        - errorMessage
+        - saved
+        - quality
+        - createdAt
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: string
+        retailerName:
+          type: string
+        canonicalUrl:
+          type: string
+        originalImageUrl:
+          type: string
+        generatedImageUrl:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [queued, processing, completed, failed, cancelled]
+        errorMessage:
+          type: ["string", "null"]
+        saved:
+          type: boolean
+        quality:
+          type: string
+        createdAt:
           type: string
           format: date-time
 

@@ -14,13 +14,18 @@ import {
   SaveGenerationParams,
   SaveGenerationResponse,
   ListSavedLooksResponse,
+  ListGenerationsResponse,
 } from "@workspace/api-zod";
-import { getOrCreateProfile, recordGenerationUsage } from "../lib/profileService";
+import { getOrCreateActiveProfile, getActiveProfileId, recordGenerationUsage } from "../lib/profileService";
 import { TRY_ON_PROVIDER_ID, runTryOnGeneration } from "../lib/tryOnProvider";
+import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
 
+router.use(requireAuth);
+
 async function startGeneration(
+  profileId: number,
   productId: number,
   imageUrl: string,
   referencePhotoId: number,
@@ -34,26 +39,26 @@ async function startGeneration(
   const [referencePhoto] = await db
     .select()
     .from(referencePhotosTable)
-    .where(eq(referencePhotosTable.id, referencePhotoId));
+    .where(and(eq(referencePhotosTable.id, referencePhotoId), eq(referencePhotosTable.profileId, profileId)));
   if (!referencePhoto) {
     return { error: "Reference photo not found" as const };
   }
 
-  const profile = await getOrCreateProfile();
-
   const [generation] = await db
     .insert(generationsTable)
     .values({
+      profileId,
       productId,
       referencePhotoId,
       originalImageUrl: imageUrl,
       providerId: TRY_ON_PROVIDER_ID,
       status: "queued",
+      errorMessage: null,
       quality,
     })
     .returning();
 
-  await recordGenerationUsage(profile.id);
+  await recordGenerationUsage(profileId);
 
   runTryOnGeneration(generation.id, referencePhoto.objectPath, imageUrl, {
     productName: product.productName,
@@ -70,6 +75,7 @@ router.post("/generations", async (req, res): Promise<void> => {
     return;
   }
 
+  const profile = await getOrCreateActiveProfile(req.userId!);
   const { productId, imageUrl, referencePhotoId, quality = "preview" } = parsed.data;
 
   const [existing] = await db
@@ -77,6 +83,7 @@ router.post("/generations", async (req, res): Promise<void> => {
     .from(generationsTable)
     .where(
       and(
+        eq(generationsTable.profileId, profile.id),
         eq(generationsTable.productId, productId),
         eq(generationsTable.originalImageUrl, imageUrl),
         eq(generationsTable.referencePhotoId, referencePhotoId),
@@ -92,13 +99,39 @@ router.post("/generations", async (req, res): Promise<void> => {
     return;
   }
 
-  const result = await startGeneration(productId, imageUrl, referencePhotoId, quality);
+  const result = await startGeneration(profile.id, productId, imageUrl, referencePhotoId, quality);
   if ("error" in result) {
     res.status(400).json({ error: result.error });
     return;
   }
 
   res.status(201).json(CreateGenerationResponse.parse(result.generation));
+});
+
+router.get("/generations", async (req, res): Promise<void> => {
+  const activeProfileId = await getActiveProfileId(req.userId!);
+
+  const rows = await db
+    .select({
+      id: generationsTable.id,
+      productId: generationsTable.productId,
+      originalImageUrl: generationsTable.originalImageUrl,
+      generatedImageUrl: generationsTable.generatedImageUrl,
+      status: generationsTable.status,
+      errorMessage: generationsTable.errorMessage,
+      saved: generationsTable.saved,
+      quality: generationsTable.quality,
+      createdAt: generationsTable.createdAt,
+      productName: productsTable.productName,
+      retailerName: productsTable.retailerName,
+      canonicalUrl: productsTable.canonicalUrl,
+    })
+    .from(generationsTable)
+    .innerJoin(productsTable, eq(generationsTable.productId, productsTable.id))
+    .where(eq(generationsTable.profileId, activeProfileId))
+    .orderBy(desc(generationsTable.createdAt));
+
+  res.json(ListGenerationsResponse.parse(rows));
 });
 
 router.get("/generations/:id", async (req, res): Promise<void> => {
@@ -108,10 +141,12 @@ router.get("/generations/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  const activeProfileId = await getActiveProfileId(req.userId!);
+
   const [generation] = await db
     .select()
     .from(generationsTable)
-    .where(eq(generationsTable.id, params.data.id));
+    .where(and(eq(generationsTable.id, params.data.id), eq(generationsTable.profileId, activeProfileId)));
 
   if (!generation) {
     res.status(404).json({ error: "Generation not found" });
@@ -128,9 +163,11 @@ router.delete("/generations/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  const activeProfileId = await getActiveProfileId(req.userId!);
+
   const [generation] = await db
     .delete(generationsTable)
-    .where(eq(generationsTable.id, params.data.id))
+    .where(and(eq(generationsTable.id, params.data.id), eq(generationsTable.profileId, activeProfileId)))
     .returning();
 
   if (!generation) {
@@ -148,10 +185,12 @@ router.post("/generations/:id/regenerate", async (req, res): Promise<void> => {
     return;
   }
 
+  const activeProfileId = await getActiveProfileId(req.userId!);
+
   const [existing] = await db
     .select()
     .from(generationsTable)
-    .where(eq(generationsTable.id, params.data.id));
+    .where(and(eq(generationsTable.id, params.data.id), eq(generationsTable.profileId, activeProfileId)));
 
   if (!existing) {
     res.status(404).json({ error: "Generation not found" });
@@ -164,6 +203,7 @@ router.post("/generations/:id/regenerate", async (req, res): Promise<void> => {
   }
 
   const result = await startGeneration(
+    activeProfileId,
     existing.productId,
     existing.originalImageUrl,
     existing.referencePhotoId,
@@ -184,10 +224,12 @@ router.post("/generations/:id/cancel", async (req, res): Promise<void> => {
     return;
   }
 
+  const activeProfileId = await getActiveProfileId(req.userId!);
+
   const [existing] = await db
     .select()
     .from(generationsTable)
-    .where(eq(generationsTable.id, params.data.id));
+    .where(and(eq(generationsTable.id, params.data.id), eq(generationsTable.profileId, activeProfileId)));
 
   if (!existing) {
     res.status(404).json({ error: "Generation not found" });
@@ -212,10 +254,12 @@ router.post("/generations/:id/save", async (req, res): Promise<void> => {
     return;
   }
 
+  const activeProfileId = await getActiveProfileId(req.userId!);
+
   const [updated] = await db
     .update(generationsTable)
     .set({ saved: true })
-    .where(eq(generationsTable.id, params.data.id))
+    .where(and(eq(generationsTable.id, params.data.id), eq(generationsTable.profileId, activeProfileId)))
     .returning();
 
   if (!updated) {
@@ -226,7 +270,9 @@ router.post("/generations/:id/save", async (req, res): Promise<void> => {
   res.json(SaveGenerationResponse.parse(updated));
 });
 
-router.get("/looks", async (_req, res): Promise<void> => {
+router.get("/looks", async (req, res): Promise<void> => {
+  const activeProfileId = await getActiveProfileId(req.userId!);
+
   const rows = await db
     .select({
       id: generationsTable.id,
@@ -240,14 +286,17 @@ router.get("/looks", async (_req, res): Promise<void> => {
     })
     .from(generationsTable)
     .innerJoin(productsTable, eq(generationsTable.productId, productsTable.id))
-    .where(eq(generationsTable.saved, true))
+    .where(and(eq(generationsTable.saved, true), eq(generationsTable.profileId, activeProfileId)))
     .orderBy(desc(generationsTable.createdAt));
 
   res.json(ListSavedLooksResponse.parse(rows));
 });
 
-router.delete("/looks", async (_req, res): Promise<void> => {
-  await db.delete(generationsTable).where(eq(generationsTable.saved, true));
+router.delete("/looks", async (req, res): Promise<void> => {
+  const activeProfileId = await getActiveProfileId(req.userId!);
+  await db
+    .delete(generationsTable)
+    .where(and(eq(generationsTable.saved, true), eq(generationsTable.profileId, activeProfileId)));
   res.sendStatus(204);
 });
 
