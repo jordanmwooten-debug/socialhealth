@@ -2,17 +2,10 @@ import dns from "node:dns/promises";
 import net from "node:net";
 import * as cheerio from "cheerio";
 
-// Retailer-adapter architecture: House of CB is the first supported retailer.
-// Extending to a new retailer means adding another entry here and a matching
-// extractor -- the rest of the import flow (SSRF checks, fallback to manual
-// entry) is retailer-agnostic.
-const ALLOWED_HOSTNAMES = new Set([
-  "houseofcb.com",
-  "www.houseofcb.com",
-  "app.houseofcb.com",
-  "thehouseofcb.com",
-  "www.thehouseofcb.com",
-]);
+// Generic retailer-agnostic product importer: any HTTPS product page is
+// accepted (subject to the SSRF protections below), and product details are
+// extracted via standard JSON-LD Product schema / OpenGraph metadata, which
+// the vast majority of e-commerce sites publish regardless of platform.
 
 export class ProductImportError extends Error {}
 
@@ -56,11 +49,6 @@ async function assertSafeUrl(url: URL): Promise<void> {
   if (url.protocol !== "https:") {
     throw new ProductImportError("Only https URLs are supported");
   }
-  if (!ALLOWED_HOSTNAMES.has(url.hostname.toLowerCase())) {
-    throw new ProductImportError(
-      "Unsupported retailer. Currently only House of CB product pages are supported.",
-    );
-  }
 
   const records = await dns.lookup(url.hostname, { all: true });
   for (const record of records) {
@@ -71,14 +59,14 @@ async function assertSafeUrl(url: URL): Promise<void> {
 }
 
 /**
- * Fetches and parses a House of CB product page.
+ * Fetches and parses a product page from (in principle) any retailer.
  *
- * Protections against SSRF: https-only, hostname allowlist, DNS resolution
- * checked against private/loopback ranges, redirects followed manually and
- * re-validated at each hop (never handed to `fetch`'s automatic redirect
- * follow), and a hard timeout.
+ * Protections against SSRF: https-only, DNS resolution checked against
+ * private/loopback ranges, redirects followed manually and re-validated at
+ * each hop (never handed to `fetch`'s automatic redirect follow), and a hard
+ * timeout.
  */
-export async function importFromHouseOfCb(rawUrl: string): Promise<ExtractedProduct> {
+export async function importProduct(rawUrl: string): Promise<ExtractedProduct> {
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -126,6 +114,12 @@ export async function importFromHouseOfCb(rawUrl: string): Promise<ExtractedProd
     throw new ProductImportError("Could not extract product details from this page");
   }
   return extracted;
+}
+
+function deriveNameFromHostname(hostname: string): string {
+  const bare = hostname.toLowerCase().replace(/^www\./, "");
+  const label = bare.split(".")[0] ?? bare;
+  return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 function extractProductFromHtml(html: string, canonicalUrl: string): ExtractedProduct | null {
@@ -181,9 +175,21 @@ function extractProductFromHtml(html: string, canonicalUrl: string): ExtractedPr
 
   const imageUrls = Array.from(new Set([...jsonLdImages, ...(ogImage ? [ogImage] : [])]));
 
+  const hostname = new URL(canonicalUrl).hostname;
+  const ogSiteName = $('meta[property="og:site_name"]').attr("content");
+  const brand = jsonLdProduct?.["brand"] as unknown;
+  const brandName =
+    typeof brand === "string"
+      ? brand
+      : brand && typeof brand === "object" && "name" in (brand as Record<string, unknown>)
+        ? ((brand as Record<string, unknown>)["name"] as string | undefined)
+        : undefined;
+  const retailerName = brandName || ogSiteName || deriveNameFromHostname(hostname);
+  const retailerId = hostname.toLowerCase().replace(/^www\./, "");
+
   return {
-    retailerId: "house_of_cb",
-    retailerName: "House of CB",
+    retailerId,
+    retailerName,
     productExternalId: (jsonLdProduct?.["sku"] as string | undefined) ?? null,
     productName,
     canonicalUrl,

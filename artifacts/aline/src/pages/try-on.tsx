@@ -315,14 +315,14 @@ export default function TryOn() {
         <div className="max-w-2xl mx-auto text-center space-y-8 animate-in fade-in slide-in-from-bottom-8">
           <div>
             <h1 className="text-4xl md:text-5xl font-serif text-primary mb-4">Start a Try-On</h1>
-            <p className="text-muted-foreground font-light text-lg">Paste a product link from House of CB to see it on you.</p>
+            <p className="text-muted-foreground font-light text-lg">Paste a product link to see it on you.</p>
           </div>
           
           <form onSubmit={handleUrlSubmit} className="relative max-w-xl mx-auto">
             <Input 
               value={urlInput}
               onChange={e => setUrlInput(e.target.value)}
-              placeholder="https://www.houseofcb.com/..." 
+              placeholder="https://www.example-store.com/products/..." 
               className="h-16 pl-6 pr-32 rounded-none border-border/80 text-base shadow-sm focus-visible:ring-primary/20 bg-white"
             />
             <Button 
@@ -355,7 +355,7 @@ export default function TryOn() {
                 </div>
                 <div className="space-y-2">
                   <Label className="text-xs uppercase tracking-wider text-muted-foreground">Retailer Name</Label>
-                  <Input name="retailerName" required className="rounded-none bg-white" defaultValue="House of CB" />
+                  <Input name="retailerName" required className="rounded-none bg-white" placeholder="e.g. Zara" />
                 </div>
                 <div className="space-y-2">
                   <Label className="text-xs uppercase tracking-wider text-muted-foreground">Image URL</Label>

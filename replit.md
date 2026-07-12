@@ -1,6 +1,6 @@
 # Aline
 
-Aline is an AI virtual try-on shopping companion: paste a House of CB product link, upload a few reference photos, and see a preview of yourself wearing the item before you buy.
+Aline is an AI virtual try-on shopping companion: paste a product link from almost any online store, upload a few reference photos, and see a preview of yourself wearing the item before you buy.
 
 ## Run & Operate
 
@@ -27,7 +27,7 @@ Aline is an AI virtual try-on shopping companion: paste a House of CB product li
 - OpenAPI contract: `lib/api-spec/openapi.yaml` (source of truth for all endpoints/schemas — edit here, then run codegen)
 - DB schema: `lib/db/src/schema/` — `profiles`, `referencePhotos`, `products`, `generations`, `feedback`, `usageEvents`
 - API routes: `artifacts/api-server/src/routes/` (`profile.ts`, `products.ts`, `generations.ts`, `feedback.ts`, `storage.ts`)
-- House of CB product import/scraping: `artifacts/api-server/src/lib/houseOfCbAdapter.ts`
+- Generic product import/scraping (any retailer): `artifacts/api-server/src/lib/productImportAdapter.ts`
 - Real AI try-on provider (Gemini image compositing): `artifacts/api-server/src/lib/tryOnProvider.ts`, SDK client at `lib/integrations-gemini-ai/`
 - Frontend pages: `artifacts/aline/src/pages/` (Home, Profile, TryOn, Looks)
 
@@ -37,21 +37,21 @@ Aline is an AI virtual try-on shopping companion: paste a House of CB product li
 - **Real AI compositing via Gemini.** "Show on Me" calls Gemini's `gemini-3-pro-image-preview` ("nano banana pro") multimodal image model with two inputs — the user's reference photo (from object storage) and the garment's product photo (fetched from its retailer CDN URL) — and a prompt instructing it to composite the garment onto the person while preserving their identity. The result is uploaded back to object storage using the same `/objects/uploads/<uuid>` convention as reference photos, so the frontend renders it with the same `StorageImage` component. Provider id: `gemini-nanobanana-v1`. Uses Replit AI Integrations (billed to AI credits), no user-provided API key.
 - **Generation requires both a garment image and a reference photo.** `POST /generations` takes `imageUrl` (garment/product photo) and `referencePhotoId` (FK to `reference_photos`) — both are needed to know who to composite onto. An earlier version only sent the garment image and silently ignored the selected reference photo, which was the root cause of "the preview doesn't show me" — the mock provider had made this omission invisible.
 - **Saved looks are a boolean flag**, not a separate table — a `generations.saved` column, to avoid schema duplication. `GET /looks` filters generations where `saved = true`.
-- **Retailer-adapter architecture**: `houseOfCbAdapter.ts` is written as the first of potentially many retailer adapters (hostname allowlist + extractor function). Adding a new retailer means adding another allowlisted hostname and extractor, not rearchitecting the import flow.
-- **Product import safety**: only House of CB hostnames are allowlisted, HTTPS-only, DNS-resolved and checked against private/loopback IP ranges, and redirects are followed manually (re-validated at each hop) rather than via `fetch`'s automatic redirect handling. Extraction failures return 422 so the frontend can fall back to a manual entry form.
+- **Generic retailer-agnostic product import**: `productImportAdapter.ts` accepts any HTTPS product URL (no per-retailer hostname allowlist) and extracts product details via standard JSON-LD `Product` schema and OpenGraph metadata, which most e-commerce platforms publish regardless of the underlying store software. `retailerId`/`retailerName` are derived from the page's JSON-LD brand, `og:site_name`, or the URL hostname as a fallback.
+- **Product import safety without a hostname allowlist**: HTTPS-only, DNS-resolved and checked against private/loopback IP ranges on every hop, and redirects are followed manually (re-validated at each redirect) rather than via `fetch`'s automatic redirect handling — this is what keeps arbitrary-URL import safe from SSRF despite not restricting to a fixed set of retailers. Sites with heavy anti-bot protection or JS-rendered product pages may still fail to extract (timeout or missing JSON-LD); extraction failures return 422 so the frontend falls back to a manual entry form.
 - **Daily generation limit** (10/day) is enforced server-side via a `usageEvents` table and surfaced as computed `generationsToday` / `dailyGenerationLimit` fields on the `Profile` response, rather than a separate endpoint.
 
 ## Product
 
 - Home: explains "Show on Me" and surfaces recently saved looks
 - Profile: measurements + reference photo upload/management (direct-to-object-storage)
-- Try-On: paste a House of CB link (or fill a manual fallback form), pick a reference photo, generate and view a labeled preview result, save or regenerate, leave categorized feedback
+- Try-On: paste a product link from any retailer (or fill a manual fallback form), pick a reference photo, generate and view a labeled preview result, save or regenerate, leave categorized feedback
 - Looks: grid of saved try-on results, with a clear-all action
 
 ## Known MVP limitations (intentionally scoped out for v1)
 
 - No user accounts/login — single shared demo profile
-- No Chrome extension, no automated test suite, no additional retailer adapters beyond House of CB
+- No Chrome extension, no automated test suite. Product import is generic (any retailer) but relies on the target page publishing JSON-LD/OpenGraph product data — sites without it, or with strong anti-bot protection, require the manual entry fallback
 - Real AI compositing quality varies by garment/photo pair; occasional artifacts are expected and surfaced honestly in the UI ("AI Preview" label + disclaimer text)
 
 ## User preferences
