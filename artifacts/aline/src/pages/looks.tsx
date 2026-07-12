@@ -6,6 +6,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { StorageImage } from "@/components/storage-image";
 import { Trash2, ExternalLink, Sparkles } from "lucide-react";
 import { Link } from "wouter";
 
@@ -71,11 +72,19 @@ export default function Looks() {
               style={{ animationDelay: `${i * 100}ms`, animationFillMode: "both" }}
             >
               <div className="relative aspect-[3/4] mb-4 overflow-hidden bg-muted border border-border/50">
-                <img 
-                  src={look.generatedImageUrl || look.originalImageUrl} 
-                  alt={look.productName} 
-                  className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
-                />
+                {look.generatedImageUrl ? (
+                  <StorageImage
+                    objectPath={look.generatedImageUrl}
+                    alt={look.productName}
+                    className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
+                  />
+                ) : (
+                  <img
+                    src={look.originalImageUrl}
+                    alt={look.productName}
+                    className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
+                  />
+                )}
                 
                 {/* Overlay actions */}
                 <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center gap-3">

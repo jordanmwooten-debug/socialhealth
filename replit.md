@@ -28,13 +28,14 @@ Aline is an AI virtual try-on shopping companion: paste a House of CB product li
 - DB schema: `lib/db/src/schema/` — `profiles`, `referencePhotos`, `products`, `generations`, `feedback`, `usageEvents`
 - API routes: `artifacts/api-server/src/routes/` (`profile.ts`, `products.ts`, `generations.ts`, `feedback.ts`, `storage.ts`)
 - House of CB product import/scraping: `artifacts/api-server/src/lib/houseOfCbAdapter.ts`
-- Mock AI try-on provider: `artifacts/api-server/src/lib/mockTryOnProvider.ts`
+- Real AI try-on provider (Gemini image compositing): `artifacts/api-server/src/lib/tryOnProvider.ts`, SDK client at `lib/integrations-gemini-ai/`
 - Frontend pages: `artifacts/aline/src/pages/` (Home, Profile, TryOn, Looks)
 
 ## Architecture decisions
 
 - **No login/auth in this MVP.** There is a single implicit "demo" profile (`GET /profile` auto-creates row id 1). This also means the object storage upload endpoint (`POST /storage/uploads/request-url`) is intentionally left open rather than gated behind `req.isAuthenticated()`, deviating from the object-storage skill's default recommendation. Acceptable for a single-user demo; would need real auth + ACLs before supporting multiple real users.
-- **Mock AI provider, by design.** "Show on Me" does not call a real image-generation model — it returns the product's own image as the "generated" result after a short simulated delay, and the frontend clearly labels it as a preview/demo render. This keeps the MVP honest, free, and fast. Swapping in a real generation model later only requires replacing the body of `runMockGeneration`.
+- **Real AI compositing via Gemini.** "Show on Me" calls Gemini's `gemini-3-pro-image-preview` ("nano banana pro") multimodal image model with two inputs — the user's reference photo (from object storage) and the garment's product photo (fetched from its retailer CDN URL) — and a prompt instructing it to composite the garment onto the person while preserving their identity. The result is uploaded back to object storage using the same `/objects/uploads/<uuid>` convention as reference photos, so the frontend renders it with the same `StorageImage` component. Provider id: `gemini-nanobanana-v1`. Uses Replit AI Integrations (billed to AI credits), no user-provided API key.
+- **Generation requires both a garment image and a reference photo.** `POST /generations` takes `imageUrl` (garment/product photo) and `referencePhotoId` (FK to `reference_photos`) — both are needed to know who to composite onto. An earlier version only sent the garment image and silently ignored the selected reference photo, which was the root cause of "the preview doesn't show me" — the mock provider had made this omission invisible.
 - **Saved looks are a boolean flag**, not a separate table — a `generations.saved` column, to avoid schema duplication. `GET /looks` filters generations where `saved = true`.
 - **Retailer-adapter architecture**: `houseOfCbAdapter.ts` is written as the first of potentially many retailer adapters (hostname allowlist + extractor function). Adding a new retailer means adding another allowlisted hostname and extractor, not rearchitecting the import flow.
 - **Product import safety**: only House of CB hostnames are allowlisted, HTTPS-only, DNS-resolved and checked against private/loopback IP ranges, and redirects are followed manually (re-validated at each hop) rather than via `fetch`'s automatic redirect handling. Extraction failures return 422 so the frontend can fall back to a manual entry form.
@@ -50,8 +51,8 @@ Aline is an AI virtual try-on shopping companion: paste a House of CB product li
 ## Known MVP limitations (intentionally scoped out for v1)
 
 - No user accounts/login — single shared demo profile
-- No real AI image generation — mock provider reuses the product photo, clearly labeled
 - No Chrome extension, no automated test suite, no additional retailer adapters beyond House of CB
+- Real AI compositing quality varies by garment/photo pair; occasional artifacts are expected and surfaced honestly in the UI ("AI Preview" label + disclaimer text)
 
 ## User preferences
 

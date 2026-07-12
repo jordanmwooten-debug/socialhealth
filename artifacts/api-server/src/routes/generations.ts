@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, desc, eq } from "drizzle-orm";
-import { db, generationsTable, productsTable } from "@workspace/db";
+import { db, generationsTable, productsTable, referencePhotosTable } from "@workspace/db";
 import {
   CreateGenerationBody,
   CreateGenerationResponse,
@@ -21,18 +21,27 @@ import {
   getOrCreateProfile,
   recordGenerationUsage,
 } from "../lib/profileService";
-import { MOCK_PROVIDER_ID, runMockGeneration } from "../lib/mockTryOnProvider";
+import { TRY_ON_PROVIDER_ID, runTryOnGeneration } from "../lib/tryOnProvider";
 
 const router: IRouter = Router();
 
 async function startGeneration(
   productId: number,
   imageUrl: string,
+  referencePhotoId: number,
   quality: "preview" | "high",
 ) {
   const [product] = await db.select().from(productsTable).where(eq(productsTable.id, productId));
   if (!product) {
     return { error: "Product not found" as const };
+  }
+
+  const [referencePhoto] = await db
+    .select()
+    .from(referencePhotosTable)
+    .where(eq(referencePhotosTable.id, referencePhotoId));
+  if (!referencePhoto) {
+    return { error: "Reference photo not found" as const };
   }
 
   const profile = await getOrCreateProfile();
@@ -45,8 +54,9 @@ async function startGeneration(
     .insert(generationsTable)
     .values({
       productId,
+      referencePhotoId,
       originalImageUrl: imageUrl,
-      providerId: MOCK_PROVIDER_ID,
+      providerId: TRY_ON_PROVIDER_ID,
       status: "queued",
       quality,
     })
@@ -54,8 +64,7 @@ async function startGeneration(
 
   await recordGenerationUsage(profile.id);
 
-  const resultImageUrl = product.imageUrls[0] ?? imageUrl;
-  runMockGeneration(generation.id, resultImageUrl);
+  runTryOnGeneration(generation.id, referencePhoto.objectPath, imageUrl);
 
   return { generation };
 }
@@ -67,7 +76,7 @@ router.post("/generations", async (req, res): Promise<void> => {
     return;
   }
 
-  const { productId, imageUrl, quality = "preview" } = parsed.data;
+  const { productId, imageUrl, referencePhotoId, quality = "preview" } = parsed.data;
 
   const [existing] = await db
     .select()
@@ -76,6 +85,7 @@ router.post("/generations", async (req, res): Promise<void> => {
       and(
         eq(generationsTable.productId, productId),
         eq(generationsTable.originalImageUrl, imageUrl),
+        eq(generationsTable.referencePhotoId, referencePhotoId),
         eq(generationsTable.quality, quality),
         eq(generationsTable.status, "completed"),
       ),
@@ -88,7 +98,7 @@ router.post("/generations", async (req, res): Promise<void> => {
     return;
   }
 
-  const result = await startGeneration(productId, imageUrl, quality);
+  const result = await startGeneration(productId, imageUrl, referencePhotoId, quality);
   if ("error" in result) {
     res.status(400).json({ error: result.error });
     return;
@@ -158,9 +168,15 @@ router.post("/generations/:id/regenerate", async (req, res): Promise<void> => {
     return;
   }
 
+  if (!existing.referencePhotoId) {
+    res.status(400).json({ error: "Original generation has no reference photo to regenerate from" });
+    return;
+  }
+
   const result = await startGeneration(
     existing.productId,
     existing.originalImageUrl,
+    existing.referencePhotoId,
     existing.quality as "preview" | "high",
   );
   if ("error" in result) {

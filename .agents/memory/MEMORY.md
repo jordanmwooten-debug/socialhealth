@@ -1,0 +1,1 @@
+- [Gemini image compositing for identity-preserving tasks](gemini-image-compositing.md) — flash-image ignores reference photos and copies the other input image's person instead; use the pro model.

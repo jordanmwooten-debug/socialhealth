@@ -2,12 +2,16 @@ import { pgTable, text, serial, integer, boolean, timestamp } from "drizzle-orm/
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { productsTable } from "./products";
+import { referencePhotosTable } from "./referencePhotos";
 
 export const generationsTable = pgTable("generations", {
   id: serial("id").primaryKey(),
   productId: integer("product_id")
     .notNull()
     .references(() => productsTable.id, { onDelete: "cascade" }),
+  referencePhotoId: integer("reference_photo_id").references(() => referencePhotosTable.id, {
+    onDelete: "set null",
+  }),
   originalImageUrl: text("original_image_url").notNull(),
   generatedImageUrl: text("generated_image_url"),
   providerId: text("provider_id").notNull().default("mock"),

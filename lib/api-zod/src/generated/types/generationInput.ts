@@ -11,5 +11,6 @@ export interface GenerationInput {
   productId: number;
   /** @minLength 1 */
   imageUrl: string;
+  referencePhotoId: number;
   quality?: GenerationInputQuality;
 }
