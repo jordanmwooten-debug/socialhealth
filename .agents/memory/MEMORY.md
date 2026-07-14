@@ -3,3 +3,4 @@
 - [Testing multi-account isolation without browser UI](e2e-account-isolation-testing.md) — Clerk Backend API can mint short-lived session JWTs for curl-based cross-account isolation tests.
 - [TS project-reference stale dist](ts-project-reference-stale-dist.md) — "has no exported member" for a symbol that's clearly in the source means a sibling composite package's `dist/*.d.ts` is stale; rebuild it, don't debug the importing file.
 - [social-intelligence-ai has no Clerk sign-in](social-intelligence-ai-no-auth.md) — its AI features 401 unless a Clerk session cookie already exists from another product on the same domain.
+- [api-server router mount order and blanket requireAuth](api-server-router-mount-order.md) — an unrelated router's unscoped requireAuth can 401 a public route mounted after it; mount order matters.
