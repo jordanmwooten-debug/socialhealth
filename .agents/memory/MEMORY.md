@@ -8,3 +8,4 @@
 - [Cheap AI-configured status check](cheap-ai-status-check.md) — expose a config-presence-only `/ai/status` endpoint so a Settings page can show "connected" without spending a billed AI call.
 - [Settings-driven module constants](settings-driven-module-constants.md) — convert a hardcoded threshold/basis constant into a getter synced from persisted settings so every existing caller picks up the new value for free.
 - [Prefilled value missing from checkbox/select options list](prefill-not-in-options-list.md) — a default value not present in the dynamically-derived options list (e.g. platforms from historical data) silently fails to render as selected; union it into the options.
+- [Social connections dual identity scoping](social-connections-identity-scoping.md) — session-scoped lookups/upserts must exclude rows already claimed by a userId, via a partial unique index + matching `targetWhere`.
