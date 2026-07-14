@@ -24,6 +24,8 @@ tags:
     description: Result feedback
   - name: Storage
     description: Object storage upload and serving endpoints.
+  - name: ai
+    description: Gemini-backed AI classification, analysis, strategy, and report summarization for Social Intelligence AI
 paths:
   /healthz:
     get:
@@ -591,6 +593,139 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
 
+  /ai/classify-captions:
+    post:
+      operationId: classifyCaptions
+      tags: [ai]
+      summary: Classify one or more captions into the caller's existing content categories and purposes
+      description: |
+        Sends only the supplied captions plus the caller's existing category/purpose
+        names to Gemini and returns a best-fit classification for each caption.
+        Prefers categories already present in the supplied list and only proposes a
+        new one when nothing fits.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClassifyCaptionsInput"
+      responses:
+        "200":
+          description: Classification results, one per input caption
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaptionClassificationBatchResult"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: AI service temporarily unavailable - safe to retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /ai/analyze-caption:
+    post:
+      operationId: analyzeCaption
+      tags: [ai]
+      summary: Analyze a draft caption and suggest improvements before it's posted
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyzeCaptionInput"
+      responses:
+        "200":
+          description: Caption analysis and suggestions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaptionAnalysis"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: AI service temporarily unavailable - safe to retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /ai/generate-strategy:
+    post:
+      operationId: generateContentStrategy
+      tags: [ai]
+      summary: Generate a content strategy and posting calendar from historical performance summaries
+      description: |
+        Accepts pre-aggregated performance summaries (not raw post data) plus
+        planning inputs, and returns a strategy, category recommendations, and a
+        day-by-day content calendar for the requested horizon.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateStrategyInput"
+      responses:
+        "200":
+          description: Generated content strategy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentStrategy"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: AI service temporarily unavailable - safe to retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /ai/summarize-report:
+    post:
+      operationId: summarizeMonthlyReport
+      tags: [ai]
+      summary: Generate an AI executive summary for a monthly performance report
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SummarizeReportInput"
+      responses:
+        "200":
+          description: Generated report summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthlyReportSummary"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: AI service temporarily unavailable - safe to retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
   /storage/objects/{objectPath}:
     get:
       tags: [Storage]
@@ -1085,6 +1220,296 @@ components:
           type: string
         code:
           type: ["string", "null"]
+
+    CaptionClassificationItem:
+      type: object
+      required: [id, caption]
+      properties:
+        id:
+          type: string
+          minLength: 1
+        caption:
+          type: string
+          minLength: 1
+
+    ClassifyCaptionsInput:
+      type: object
+      required: [captions, categories]
+      properties:
+        captions:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/CaptionClassificationItem"
+        categories:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            minLength: 1
+        purposes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+
+    CaptionClassificationResult:
+      type: object
+      required: [id, category, categoryConfidence, explanation]
+      properties:
+        id:
+          type: string
+        category:
+          type: string
+        categoryConfidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        secondaryCategory:
+          type: ["string", "null"]
+        purpose:
+          type: ["string", "null"]
+        purposeConfidence:
+          type: ["number", "null"]
+          minimum: 0
+          maximum: 1
+        explanation:
+          type: string
+
+    CaptionClassificationBatchResult:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaptionClassificationResult"
+
+    CaptionPerformanceExample:
+      type: object
+      required: [caption, performanceSummary]
+      properties:
+        caption:
+          type: string
+        performanceSummary:
+          type: string
+          description: Short human-readable note on how this caption performed, e.g. "top 10% by engagement rate on Instagram"
+
+    AnalyzeCaptionInput:
+      type: object
+      required: [caption]
+      properties:
+        caption:
+          type: string
+          minLength: 1
+        platform:
+          type: ["string", "null"]
+        categories:
+          type: array
+          items:
+            type: string
+        purposes:
+          type: array
+          items:
+            type: string
+        topPerformingExamples:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/CaptionPerformanceExample"
+
+    CaptionAnalysis:
+      type: object
+      required:
+        - predictedPerformanceLevel
+        - strengths
+        - weaknesses
+        - recommendedHook
+        - recommendedCta
+        - recommendedLength
+        - platformTips
+        - suggestedHashtags
+        - revisedCaption
+        - explanation
+      properties:
+        predictedCategory:
+          type: ["string", "null"]
+        predictedPurpose:
+          type: ["string", "null"]
+        predictedPerformanceLevel:
+          type: string
+          enum: [low, medium, high]
+        strengths:
+          type: array
+          items:
+            type: string
+        weaknesses:
+          type: array
+          items:
+            type: string
+        recommendedHook:
+          type: string
+        recommendedCta:
+          type: string
+        recommendedLength:
+          type: string
+        platformTips:
+          type: array
+          items:
+            type: string
+        suggestedHashtags:
+          type: array
+          items:
+            type: string
+        revisedCaption:
+          type: string
+        explanation:
+          type: string
+
+    CategoryPerformanceSummary:
+      type: object
+      required: [category, postCount, avgEngagementRate]
+      properties:
+        category:
+          type: string
+        postCount:
+          type: integer
+          minimum: 0
+        avgEngagementRate:
+          type: number
+
+    GenerateStrategyInput:
+      type: object
+      required: [categoryPerformance, planningHorizonDays]
+      properties:
+        categoryPerformance:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/CategoryPerformanceSummary"
+        topPurposes:
+          type: array
+          items:
+            type: string
+        platforms:
+          type: array
+          items:
+            type: string
+        postingCadenceSummary:
+          type: ["string", "null"]
+          description: Short human-readable note on current posting cadence, e.g. "3 posts/week on Instagram, 1/week on TikTok"
+        goals:
+          type: ["string", "null"]
+        planningHorizonDays:
+          type: integer
+          minimum: 1
+          maximum: 90
+
+    ContentCalendarEntry:
+      type: object
+      required: [dayOffset, category, ideaSummary]
+      properties:
+        dayOffset:
+          type: integer
+          minimum: 0
+        category:
+          type: string
+        purpose:
+          type: ["string", "null"]
+        platform:
+          type: ["string", "null"]
+        ideaSummary:
+          type: string
+
+    CategoryRecommendation:
+      type: object
+      required: [category, rationale, targetFrequency]
+      properties:
+        category:
+          type: string
+        rationale:
+          type: string
+        targetFrequency:
+          type: string
+          description: e.g. "2x/week"
+
+    ContentStrategy:
+      type: object
+      required: [summary, recommendedCategories, contentCalendar, risks]
+      properties:
+        summary:
+          type: string
+        recommendedCategories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryRecommendation"
+        contentCalendar:
+          type: array
+          items:
+            $ref: "#/components/schemas/ContentCalendarEntry"
+        risks:
+          type: array
+          items:
+            type: string
+
+    TopPostSummary:
+      type: object
+      required: [captionExcerpt, engagementRate]
+      properties:
+        captionExcerpt:
+          type: string
+        category:
+          type: ["string", "null"]
+        platform:
+          type: ["string", "null"]
+        engagementRate:
+          type: number
+
+    SummarizeReportInput:
+      type: object
+      required: [periodLabel, categoryPerformance, topPosts]
+      properties:
+        periodLabel:
+          type: string
+          minLength: 1
+          description: e.g. "March 2026"
+        categoryPerformance:
+          type: array
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/CategoryPerformanceSummary"
+        topPosts:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/TopPostSummary"
+        totalPosts:
+          type: ["integer", "null"]
+        avgEngagementRate:
+          type: ["number", "null"]
+        previousPeriodAvgEngagementRate:
+          type: ["number", "null"]
+
+    MonthlyReportSummary:
+      type: object
+      required: [executiveSummary, keyWins, areasForImprovement, recommendations]
+      properties:
+        executiveSummary:
+          type: string
+        keyWins:
+          type: array
+          items:
+            type: string
+        areasForImprovement:
+          type: array
+          items:
+            type: string
+        recommendations:
+          type: array
+          items:
+            type: string
 
     UploadUrlRequest:
       type: object

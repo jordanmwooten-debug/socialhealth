@@ -6,6 +6,7 @@ import profilesRouter from "./profiles";
 import productsRouter from "./products";
 import generationsRouter from "./generations";
 import feedbackRouter from "./feedback";
+import aiRouter from "./ai";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(profilesRouter);
 router.use(productsRouter);
 router.use(generationsRouter);
 router.use(feedbackRouter);
+router.use(aiRouter);
 
 export default router;

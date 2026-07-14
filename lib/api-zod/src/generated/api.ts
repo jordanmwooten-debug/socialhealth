@@ -625,6 +625,174 @@ export const RequestUploadUrlResponse = zod.object({
 
 
 /**
+ * Sends only the supplied captions plus the caller's existing category/purpose
+ * names to Gemini and returns a best-fit classification for each caption.
+ * Prefers categories already present in the supplied list and only proposes a
+ * new one when nothing fits.
+ * @summary Classify one or more captions into the caller's existing content categories and purposes
+ */
+
+
+export const classifyCaptionsBodyCaptionsMax = 50;
+
+
+
+
+
+
+export const ClassifyCaptionsBody = zod.object({
+  "captions": zod.array(zod.object({
+  "id": zod.string().min(1),
+  "caption": zod.string().min(1)
+})).min(1).max(classifyCaptionsBodyCaptionsMax),
+  "categories": zod.array(zod.string().min(1)).min(1),
+  "purposes": zod.array(zod.string().min(1)).optional()
+})
+
+export const classifyCaptionsResponseResultsItemCategoryConfidenceMin = 0;
+export const classifyCaptionsResponseResultsItemCategoryConfidenceMax = 1;
+
+export const classifyCaptionsResponseResultsItemPurposeConfidenceMin = 0;
+export const classifyCaptionsResponseResultsItemPurposeConfidenceMax = 1;
+
+
+
+export const ClassifyCaptionsResponse = zod.object({
+  "results": zod.array(zod.object({
+  "id": zod.string(),
+  "category": zod.string(),
+  "categoryConfidence": zod.number().min(classifyCaptionsResponseResultsItemCategoryConfidenceMin).max(classifyCaptionsResponseResultsItemCategoryConfidenceMax),
+  "secondaryCategory": zod.string().nullish(),
+  "purpose": zod.string().nullish(),
+  "purposeConfidence": zod.number().min(classifyCaptionsResponseResultsItemPurposeConfidenceMin).max(classifyCaptionsResponseResultsItemPurposeConfidenceMax).nullish(),
+  "explanation": zod.string()
+}))
+})
+
+
+/**
+ * @summary Analyze a draft caption and suggest improvements before it's posted
+ */
+
+export const analyzeCaptionBodyTopPerformingExamplesMax = 10;
+
+
+
+export const AnalyzeCaptionBody = zod.object({
+  "caption": zod.string().min(1),
+  "platform": zod.string().nullish(),
+  "categories": zod.array(zod.string()).optional(),
+  "purposes": zod.array(zod.string()).optional(),
+  "topPerformingExamples": zod.array(zod.object({
+  "caption": zod.string(),
+  "performanceSummary": zod.string().describe('Short human-readable note on how this caption performed, e.g. \"top 10% by engagement rate on Instagram\"')
+})).max(analyzeCaptionBodyTopPerformingExamplesMax).optional()
+})
+
+export const AnalyzeCaptionResponse = zod.object({
+  "predictedCategory": zod.string().nullish(),
+  "predictedPurpose": zod.string().nullish(),
+  "predictedPerformanceLevel": zod.enum(['low', 'medium', 'high']),
+  "strengths": zod.array(zod.string()),
+  "weaknesses": zod.array(zod.string()),
+  "recommendedHook": zod.string(),
+  "recommendedCta": zod.string(),
+  "recommendedLength": zod.string(),
+  "platformTips": zod.array(zod.string()),
+  "suggestedHashtags": zod.array(zod.string()),
+  "revisedCaption": zod.string(),
+  "explanation": zod.string()
+})
+
+
+/**
+ * Accepts pre-aggregated performance summaries (not raw post data) plus
+ * planning inputs, and returns a strategy, category recommendations, and a
+ * day-by-day content calendar for the requested horizon.
+ * @summary Generate a content strategy and posting calendar from historical performance summaries
+ */
+export const generateContentStrategyBodyCategoryPerformanceItemPostCountMin = 0;
+
+export const generateContentStrategyBodyCategoryPerformanceMax = 30;
+
+export const generateContentStrategyBodyPlanningHorizonDaysMax = 90;
+
+
+
+export const GenerateContentStrategyBody = zod.object({
+  "categoryPerformance": zod.array(zod.object({
+  "category": zod.string(),
+  "postCount": zod.number().min(generateContentStrategyBodyCategoryPerformanceItemPostCountMin),
+  "avgEngagementRate": zod.number()
+})).min(1).max(generateContentStrategyBodyCategoryPerformanceMax),
+  "topPurposes": zod.array(zod.string()).optional(),
+  "platforms": zod.array(zod.string()).optional(),
+  "postingCadenceSummary": zod.string().nullish().describe('Short human-readable note on current posting cadence, e.g. \"3 posts\/week on Instagram, 1\/week on TikTok\"'),
+  "goals": zod.string().nullish(),
+  "planningHorizonDays": zod.number().min(1).max(generateContentStrategyBodyPlanningHorizonDaysMax)
+})
+
+export const generateContentStrategyResponseContentCalendarItemDayOffsetMin = 0;
+
+
+
+export const GenerateContentStrategyResponse = zod.object({
+  "summary": zod.string(),
+  "recommendedCategories": zod.array(zod.object({
+  "category": zod.string(),
+  "rationale": zod.string(),
+  "targetFrequency": zod.string().describe('e.g. \"2x\/week\"')
+})),
+  "contentCalendar": zod.array(zod.object({
+  "dayOffset": zod.number().min(generateContentStrategyResponseContentCalendarItemDayOffsetMin),
+  "category": zod.string(),
+  "purpose": zod.string().nullish(),
+  "platform": zod.string().nullish(),
+  "ideaSummary": zod.string()
+})),
+  "risks": zod.array(zod.string())
+})
+
+
+/**
+ * @summary Generate an AI executive summary for a monthly performance report
+ */
+
+export const summarizeMonthlyReportBodyCategoryPerformanceItemPostCountMin = 0;
+
+export const summarizeMonthlyReportBodyCategoryPerformanceMax = 30;
+
+export const summarizeMonthlyReportBodyTopPostsMax = 10;
+
+
+
+export const SummarizeMonthlyReportBody = zod.object({
+  "periodLabel": zod.string().min(1).describe('e.g. \"March 2026\"'),
+  "categoryPerformance": zod.array(zod.object({
+  "category": zod.string(),
+  "postCount": zod.number().min(summarizeMonthlyReportBodyCategoryPerformanceItemPostCountMin),
+  "avgEngagementRate": zod.number()
+})).max(summarizeMonthlyReportBodyCategoryPerformanceMax),
+  "topPosts": zod.array(zod.object({
+  "captionExcerpt": zod.string(),
+  "category": zod.string().nullish(),
+  "platform": zod.string().nullish(),
+  "engagementRate": zod.number()
+})).max(summarizeMonthlyReportBodyTopPostsMax),
+  "totalPosts": zod.number().nullish(),
+  "avgEngagementRate": zod.number().nullish(),
+  "previousPeriodAvgEngagementRate": zod.number().nullish()
+})
+
+export const SummarizeMonthlyReportResponse = zod.object({
+  "executiveSummary": zod.string(),
+  "keyWins": zod.array(zod.string()),
+  "areasForImprovement": zod.array(zod.string()),
+  "recommendations": zod.array(zod.string())
+})
+
+
+/**
  * @summary Serve an object entity from PRIVATE_OBJECT_DIR
  */
 export const GetStorageObjectParams = zod.object({

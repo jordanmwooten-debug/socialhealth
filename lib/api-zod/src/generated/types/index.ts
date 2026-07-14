@@ -6,10 +6,23 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './analyzeCaptionInput';
+export * from './captionAnalysis';
+export * from './captionAnalysisPredictedPerformanceLevel';
+export * from './captionClassificationBatchResult';
+export * from './captionClassificationItem';
+export * from './captionClassificationResult';
+export * from './captionPerformanceExample';
+export * from './categoryPerformanceSummary';
+export * from './categoryRecommendation';
+export * from './classifyCaptionsInput';
+export * from './contentCalendarEntry';
+export * from './contentStrategy';
 export * from './errorEnvelope';
 export * from './feedback';
 export * from './feedbackInput';
 export * from './feedbackInputCategory';
+export * from './generateStrategyInput';
 export * from './generationHistoryItem';
 export * from './generationHistoryItemStatus';
 export * from './generationInput';
@@ -18,6 +31,7 @@ export * from './generationItemInput';
 export * from './generationItemSummary';
 export * from './healthStatus';
 export * from './manualProductInput';
+export * from './monthlyReportSummary';
 export * from './product';
 export * from './productImportInput';
 export * from './productSource';
@@ -28,6 +42,8 @@ export * from './referencePhoto';
 export * from './referencePhotoInput';
 export * from './regenerateGenerationInput';
 export * from './savedLook';
+export * from './summarizeReportInput';
+export * from './topPostSummary';
 export * from './tryOnGeneration';
 export * from './tryOnGenerationStatus';
 export * from './uploadUrlRequest';

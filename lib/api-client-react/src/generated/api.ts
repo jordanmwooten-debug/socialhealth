@@ -20,13 +20,20 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AnalyzeCaptionInput,
+  CaptionAnalysis,
+  CaptionClassificationBatchResult,
+  ClassifyCaptionsInput,
+  ContentStrategy,
   ErrorEnvelope,
   Feedback,
   FeedbackInput,
+  GenerateStrategyInput,
   GenerationHistoryItem,
   GenerationInput,
   HealthStatus,
   ManualProductInput,
+  MonthlyReportSummary,
   Product,
   ProductImportInput,
   Profile,
@@ -36,6 +43,7 @@ import type {
   ReferencePhotoInput,
   RegenerateGenerationInput,
   SavedLook,
+  SummarizeReportInput,
   TryOnGeneration,
   UploadUrlRequest,
   UploadUrlResponse
@@ -1965,6 +1973,297 @@ export const useRequestUploadUrl = <TError = ErrorType<ErrorEnvelope>,
         TContext
       > => {
       return useMutation(getRequestUploadUrlMutationOptions(options));
+    }
+
+export const getClassifyCaptionsUrl = () => {
+
+
+
+
+  return `/api/ai/classify-captions`
+}
+
+/**
+ * Sends only the supplied captions plus the caller's existing category/purpose
+ * names to Gemini and returns a best-fit classification for each caption.
+ * Prefers categories already present in the supplied list and only proposes a
+ * new one when nothing fits.
+ * @summary Classify one or more captions into the caller's existing content categories and purposes
+ */
+export const classifyCaptions = async (classifyCaptionsInput: ClassifyCaptionsInput, options?: RequestInit): Promise<CaptionClassificationBatchResult> => {
+
+  return customFetch<CaptionClassificationBatchResult>(getClassifyCaptionsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(classifyCaptionsInput)
+  }
+);}
+
+
+
+
+
+export const getClassifyCaptionsMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof classifyCaptions>>, TError,{data: BodyType<ClassifyCaptionsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof classifyCaptions>>, TError,{data: BodyType<ClassifyCaptionsInput>}, TContext> => {
+
+const mutationKey = ['classifyCaptions'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof classifyCaptions>>, {data: BodyType<ClassifyCaptionsInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  classifyCaptions(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClassifyCaptionsMutationResult = NonNullable<Awaited<ReturnType<typeof classifyCaptions>>>
+    export type ClassifyCaptionsMutationBody = BodyType<ClassifyCaptionsInput>
+    export type ClassifyCaptionsMutationError = ErrorType<ErrorEnvelope>
+
+    /**
+ * @summary Classify one or more captions into the caller's existing content categories and purposes
+ */
+export const useClassifyCaptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof classifyCaptions>>, TError,{data: BodyType<ClassifyCaptionsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof classifyCaptions>>,
+        TError,
+        {data: BodyType<ClassifyCaptionsInput>},
+        TContext
+      > => {
+      return useMutation(getClassifyCaptionsMutationOptions(options));
+    }
+
+export const getAnalyzeCaptionUrl = () => {
+
+
+
+
+  return `/api/ai/analyze-caption`
+}
+
+/**
+ * @summary Analyze a draft caption and suggest improvements before it's posted
+ */
+export const analyzeCaption = async (analyzeCaptionInput: AnalyzeCaptionInput, options?: RequestInit): Promise<CaptionAnalysis> => {
+
+  return customFetch<CaptionAnalysis>(getAnalyzeCaptionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(analyzeCaptionInput)
+  }
+);}
+
+
+
+
+
+export const getAnalyzeCaptionMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyzeCaption>>, TError,{data: BodyType<AnalyzeCaptionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof analyzeCaption>>, TError,{data: BodyType<AnalyzeCaptionInput>}, TContext> => {
+
+const mutationKey = ['analyzeCaption'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof analyzeCaption>>, {data: BodyType<AnalyzeCaptionInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  analyzeCaption(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnalyzeCaptionMutationResult = NonNullable<Awaited<ReturnType<typeof analyzeCaption>>>
+    export type AnalyzeCaptionMutationBody = BodyType<AnalyzeCaptionInput>
+    export type AnalyzeCaptionMutationError = ErrorType<ErrorEnvelope>
+
+    /**
+ * @summary Analyze a draft caption and suggest improvements before it's posted
+ */
+export const useAnalyzeCaption = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyzeCaption>>, TError,{data: BodyType<AnalyzeCaptionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof analyzeCaption>>,
+        TError,
+        {data: BodyType<AnalyzeCaptionInput>},
+        TContext
+      > => {
+      return useMutation(getAnalyzeCaptionMutationOptions(options));
+    }
+
+export const getGenerateContentStrategyUrl = () => {
+
+
+
+
+  return `/api/ai/generate-strategy`
+}
+
+/**
+ * Accepts pre-aggregated performance summaries (not raw post data) plus
+ * planning inputs, and returns a strategy, category recommendations, and a
+ * day-by-day content calendar for the requested horizon.
+ * @summary Generate a content strategy and posting calendar from historical performance summaries
+ */
+export const generateContentStrategy = async (generateStrategyInput: GenerateStrategyInput, options?: RequestInit): Promise<ContentStrategy> => {
+
+  return customFetch<ContentStrategy>(getGenerateContentStrategyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(generateStrategyInput)
+  }
+);}
+
+
+
+
+
+export const getGenerateContentStrategyMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateContentStrategy>>, TError,{data: BodyType<GenerateStrategyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateContentStrategy>>, TError,{data: BodyType<GenerateStrategyInput>}, TContext> => {
+
+const mutationKey = ['generateContentStrategy'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateContentStrategy>>, {data: BodyType<GenerateStrategyInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  generateContentStrategy(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateContentStrategyMutationResult = NonNullable<Awaited<ReturnType<typeof generateContentStrategy>>>
+    export type GenerateContentStrategyMutationBody = BodyType<GenerateStrategyInput>
+    export type GenerateContentStrategyMutationError = ErrorType<ErrorEnvelope>
+
+    /**
+ * @summary Generate a content strategy and posting calendar from historical performance summaries
+ */
+export const useGenerateContentStrategy = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateContentStrategy>>, TError,{data: BodyType<GenerateStrategyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generateContentStrategy>>,
+        TError,
+        {data: BodyType<GenerateStrategyInput>},
+        TContext
+      > => {
+      return useMutation(getGenerateContentStrategyMutationOptions(options));
+    }
+
+export const getSummarizeMonthlyReportUrl = () => {
+
+
+
+
+  return `/api/ai/summarize-report`
+}
+
+/**
+ * @summary Generate an AI executive summary for a monthly performance report
+ */
+export const summarizeMonthlyReport = async (summarizeReportInput: SummarizeReportInput, options?: RequestInit): Promise<MonthlyReportSummary> => {
+
+  return customFetch<MonthlyReportSummary>(getSummarizeMonthlyReportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(summarizeReportInput)
+  }
+);}
+
+
+
+
+
+export const getSummarizeMonthlyReportMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof summarizeMonthlyReport>>, TError,{data: BodyType<SummarizeReportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof summarizeMonthlyReport>>, TError,{data: BodyType<SummarizeReportInput>}, TContext> => {
+
+const mutationKey = ['summarizeMonthlyReport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof summarizeMonthlyReport>>, {data: BodyType<SummarizeReportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  summarizeMonthlyReport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SummarizeMonthlyReportMutationResult = NonNullable<Awaited<ReturnType<typeof summarizeMonthlyReport>>>
+    export type SummarizeMonthlyReportMutationBody = BodyType<SummarizeReportInput>
+    export type SummarizeMonthlyReportMutationError = ErrorType<ErrorEnvelope>
+
+    /**
+ * @summary Generate an AI executive summary for a monthly performance report
+ */
+export const useSummarizeMonthlyReport = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof summarizeMonthlyReport>>, TError,{data: BodyType<SummarizeReportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof summarizeMonthlyReport>>,
+        TError,
+        {data: BodyType<SummarizeReportInput>},
+        TContext
+      > => {
+      return useMutation(getSummarizeMonthlyReportMutationOptions(options));
     }
 
 export const getGetStorageObjectUrl = (objectPath: string,) => {
