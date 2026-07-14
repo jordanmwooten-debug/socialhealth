@@ -114,7 +114,7 @@ export interface ParsedFile {
 
 export interface Dataset {
   id: string;
-  source: "upload" | "demo";
+  source: "upload" | "demo" | "social";
   fileName: string;
   uploadedAt: string;
   columnMapping: ColumnMapping;

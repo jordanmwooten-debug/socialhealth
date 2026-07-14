@@ -34,6 +34,7 @@ import type {
   GenerationInput,
   HealthStatus,
   ManualProductInput,
+  MetaAppStatus,
   MonthlyReportSummary,
   Product,
   ProductImportInput,
@@ -44,6 +45,8 @@ import type {
   ReferencePhotoInput,
   RegenerateGenerationInput,
   SavedLook,
+  SocialConnection,
+  SocialSyncResult,
   SummarizeReportInput,
   TryOnGeneration,
   UploadUrlRequest,
@@ -2346,6 +2349,466 @@ export const useSummarizeMonthlyReport = <TError = ErrorType<ErrorEnvelope>,
         TContext
       > => {
       return useMutation(getSummarizeMonthlyReportMutationOptions(options));
+    }
+
+export const getGetSocialConnectionsStatusUrl = () => {
+
+
+
+
+  return `/api/social-connections/status`
+}
+
+/**
+ * Cheap configuration check for the Connected Accounts panel. Does not call the
+ * Graph API -- it only verifies the server has Meta app credentials configured,
+ * so the UI can show a clear "not set up yet" state instead of a broken button.
+ * @summary Reports whether the Meta developer app (Instagram + Facebook) is configured
+ */
+export const getSocialConnectionsStatus = async ( options?: RequestInit): Promise<MetaAppStatus> => {
+
+  return customFetch<MetaAppStatus>(getGetSocialConnectionsStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSocialConnectionsStatusQueryKey = () => {
+    return [
+    `/api/social-connections/status`
+    ] as const;
+    }
+
+
+export const getGetSocialConnectionsStatusQueryOptions = <TData = Awaited<ReturnType<typeof getSocialConnectionsStatus>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSocialConnectionsStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSocialConnectionsStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSocialConnectionsStatus>>> = ({ signal }) => getSocialConnectionsStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSocialConnectionsStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSocialConnectionsStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getSocialConnectionsStatus>>>
+export type GetSocialConnectionsStatusQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Reports whether the Meta developer app (Instagram + Facebook) is configured
+ */
+
+export function useGetSocialConnectionsStatus<TData = Awaited<ReturnType<typeof getSocialConnectionsStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSocialConnectionsStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSocialConnectionsStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListSocialConnectionsUrl = () => {
+
+
+
+
+  return `/api/social-connections`
+}
+
+/**
+ * @summary List the current session's Instagram/Facebook connections
+ */
+export const listSocialConnections = async ( options?: RequestInit): Promise<SocialConnection[]> => {
+
+  return customFetch<SocialConnection[]>(getListSocialConnectionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSocialConnectionsQueryKey = () => {
+    return [
+    `/api/social-connections`
+    ] as const;
+    }
+
+
+export const getListSocialConnectionsQueryOptions = <TData = Awaited<ReturnType<typeof listSocialConnections>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSocialConnections>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSocialConnectionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSocialConnections>>> = ({ signal }) => listSocialConnections({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSocialConnections>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSocialConnectionsQueryResult = NonNullable<Awaited<ReturnType<typeof listSocialConnections>>>
+export type ListSocialConnectionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the current session's Instagram/Facebook connections
+ */
+
+export function useListSocialConnections<TData = Awaited<ReturnType<typeof listSocialConnections>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSocialConnections>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSocialConnectionsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAuthorizeSocialConnectionUrl = (platform: 'instagram' | 'facebook',) => {
+
+
+
+
+  return `/api/social-connections/${platform}/authorize`
+}
+
+/**
+ * The frontend navigates the browser directly to this URL (e.g.
+ * `window.location.href`) rather than calling it via fetch. It redirects to
+ * Meta's OAuth dialog and, after the user approves, Meta redirects back to
+ * the callback endpoint below.
+ * @summary Starts the Meta OAuth flow for the given platform (browser redirect, not a fetch call)
+ */
+export const authorizeSocialConnection = async (platform: 'instagram' | 'facebook', options?: RequestInit): Promise<unknown> => {
+
+  return customFetch<unknown>(getAuthorizeSocialConnectionUrl(platform),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAuthorizeSocialConnectionQueryKey = (platform: 'instagram' | 'facebook',) => {
+    return [
+    `/api/social-connections/${platform}/authorize`
+    ] as const;
+    }
+
+
+export const getAuthorizeSocialConnectionQueryOptions = <TData = Awaited<ReturnType<typeof authorizeSocialConnection>>, TError = ErrorType<void | ErrorEnvelope>>(platform: 'instagram' | 'facebook', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof authorizeSocialConnection>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthorizeSocialConnectionQueryKey(platform);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authorizeSocialConnection>>> = ({ signal }) => authorizeSocialConnection(platform, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: platform !== null && platform !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof authorizeSocialConnection>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type AuthorizeSocialConnectionQueryResult = NonNullable<Awaited<ReturnType<typeof authorizeSocialConnection>>>
+export type AuthorizeSocialConnectionQueryError = ErrorType<void | ErrorEnvelope>
+
+
+/**
+ * @summary Starts the Meta OAuth flow for the given platform (browser redirect, not a fetch call)
+ */
+
+export function useAuthorizeSocialConnection<TData = Awaited<ReturnType<typeof authorizeSocialConnection>>, TError = ErrorType<void | ErrorEnvelope>>(
+ platform: 'instagram' | 'facebook', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof authorizeSocialConnection>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getAuthorizeSocialConnectionQueryOptions(platform,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSocialConnectionCallbackUrl = (platform: 'instagram' | 'facebook',) => {
+
+
+
+
+  return `/api/social-connections/${platform}/callback`
+}
+
+/**
+ * Meta redirects the browser here with `code`/`state` (on approval) or `error`
+ * (on denial) query params. This is a pure browser-redirect target, never called
+ * via fetch, so those query params aren't declared formally here.
+ * @summary Meta OAuth redirect target -- exchanges the code and redirects back to the app
+ */
+export const socialConnectionCallback = async (platform: 'instagram' | 'facebook', options?: RequestInit): Promise<unknown> => {
+
+  return customFetch<unknown>(getSocialConnectionCallbackUrl(platform),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSocialConnectionCallbackQueryKey = (platform: 'instagram' | 'facebook',) => {
+    return [
+    `/api/social-connections/${platform}/callback`
+    ] as const;
+    }
+
+
+export const getSocialConnectionCallbackQueryOptions = <TData = Awaited<ReturnType<typeof socialConnectionCallback>>, TError = ErrorType<void>>(platform: 'instagram' | 'facebook', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof socialConnectionCallback>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSocialConnectionCallbackQueryKey(platform);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof socialConnectionCallback>>> = ({ signal }) => socialConnectionCallback(platform, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: platform !== null && platform !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof socialConnectionCallback>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type SocialConnectionCallbackQueryResult = NonNullable<Awaited<ReturnType<typeof socialConnectionCallback>>>
+export type SocialConnectionCallbackQueryError = ErrorType<void>
+
+
+/**
+ * @summary Meta OAuth redirect target -- exchanges the code and redirects back to the app
+ */
+
+export function useSocialConnectionCallback<TData = Awaited<ReturnType<typeof socialConnectionCallback>>, TError = ErrorType<void>>(
+ platform: 'instagram' | 'facebook', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof socialConnectionCallback>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getSocialConnectionCallbackQueryOptions(platform,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDisconnectSocialConnectionUrl = (platform: 'instagram' | 'facebook',) => {
+
+
+
+
+  return `/api/social-connections/${platform}`
+}
+
+/**
+ * @summary Disconnect the given platform for the current session
+ */
+export const disconnectSocialConnection = async (platform: 'instagram' | 'facebook', options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDisconnectSocialConnectionUrl(platform),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDisconnectSocialConnectionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectSocialConnection>>, TError,{platform: 'instagram' | 'facebook'}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof disconnectSocialConnection>>, TError,{platform: 'instagram' | 'facebook'}, TContext> => {
+
+const mutationKey = ['disconnectSocialConnection'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof disconnectSocialConnection>>, {platform: 'instagram' | 'facebook'}> = (props) => {
+          const {platform} = props ?? {};
+
+          return  disconnectSocialConnection(platform,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DisconnectSocialConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof disconnectSocialConnection>>>
+
+    export type DisconnectSocialConnectionMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Disconnect the given platform for the current session
+ */
+export const useDisconnectSocialConnection = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectSocialConnection>>, TError,{platform: 'instagram' | 'facebook'}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof disconnectSocialConnection>>,
+        TError,
+        {platform: 'instagram' | 'facebook'},
+        TContext
+      > => {
+      return useMutation(getDisconnectSocialConnectionMutationOptions(options));
+    }
+
+export const getSyncSocialConnectionUrl = (platform: 'instagram' | 'facebook',) => {
+
+
+
+
+  return `/api/social-connections/${platform}/sync`
+}
+
+/**
+ * @summary Fetches recent posts/insights from the Graph API and returns them in dataset-ready form
+ */
+export const syncSocialConnection = async (platform: 'instagram' | 'facebook', options?: RequestInit): Promise<SocialSyncResult> => {
+
+  return customFetch<SocialSyncResult>(getSyncSocialConnectionUrl(platform),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSyncSocialConnectionMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncSocialConnection>>, TError,{platform: 'instagram' | 'facebook'}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof syncSocialConnection>>, TError,{platform: 'instagram' | 'facebook'}, TContext> => {
+
+const mutationKey = ['syncSocialConnection'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof syncSocialConnection>>, {platform: 'instagram' | 'facebook'}> = (props) => {
+          const {platform} = props ?? {};
+
+          return  syncSocialConnection(platform,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SyncSocialConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof syncSocialConnection>>>
+
+    export type SyncSocialConnectionMutationError = ErrorType<ErrorEnvelope>
+
+    /**
+ * @summary Fetches recent posts/insights from the Graph API and returns them in dataset-ready form
+ */
+export const useSyncSocialConnection = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncSocialConnection>>, TError,{platform: 'instagram' | 'facebook'}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof syncSocialConnection>>,
+        TError,
+        {platform: 'instagram' | 'facebook'},
+        TContext
+      > => {
+      return useMutation(getSyncSocialConnectionMutationOptions(options));
     }
 
 export const getGetStorageObjectUrl = (objectPath: string,) => {

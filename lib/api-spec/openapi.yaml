@@ -26,6 +26,8 @@ tags:
     description: Object storage upload and serving endpoints.
   - name: ai
     description: Gemini-backed AI classification, analysis, strategy, and report summarization for Social Intelligence AI
+  - name: social-connections
+    description: Connecting Instagram and Facebook Page accounts via the Meta Graph API for Social Intelligence AI
 paths:
   /healthz:
     get:
@@ -744,6 +746,119 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
 
+  /social-connections/status:
+    get:
+      operationId: getSocialConnectionsStatus
+      tags: [social-connections]
+      summary: Reports whether the Meta developer app (Instagram + Facebook) is configured
+      description: |
+        Cheap configuration check for the Connected Accounts panel. Does not call the
+        Graph API -- it only verifies the server has Meta app credentials configured,
+        so the UI can show a clear "not set up yet" state instead of a broken button.
+      responses:
+        "200":
+          description: Meta app configuration status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetaAppStatus"
+
+  /social-connections:
+    get:
+      operationId: listSocialConnections
+      tags: [social-connections]
+      summary: List the current session's Instagram/Facebook connections
+      responses:
+        "200":
+          description: Connections (one entry per platform, if connected)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SocialConnection"
+
+  /social-connections/{platform}/authorize:
+    get:
+      operationId: authorizeSocialConnection
+      tags: [social-connections]
+      summary: Starts the Meta OAuth flow for the given platform (browser redirect, not a fetch call)
+      description: |
+        The frontend navigates the browser directly to this URL (e.g.
+        `window.location.href`) rather than calling it via fetch. It redirects to
+        Meta's OAuth dialog and, after the user approves, Meta redirects back to
+        the callback endpoint below.
+      parameters:
+        - $ref: "#/components/parameters/SocialPlatform"
+      responses:
+        "302":
+          description: Redirect to Meta's OAuth authorization dialog
+        "503":
+          description: Meta app not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /social-connections/{platform}/callback:
+    get:
+      operationId: socialConnectionCallback
+      tags: [social-connections]
+      summary: Meta OAuth redirect target -- exchanges the code and redirects back to the app
+      description: |
+        Meta redirects the browser here with `code`/`state` (on approval) or `error`
+        (on denial) query params. This is a pure browser-redirect target, never called
+        via fetch, so those query params aren't declared formally here.
+      parameters:
+        - $ref: "#/components/parameters/SocialPlatform"
+      responses:
+        "302":
+          description: Redirect back to the Social Intelligence AI app with a connection result
+
+  /social-connections/{platform}:
+    delete:
+      operationId: disconnectSocialConnection
+      tags: [social-connections]
+      summary: Disconnect the given platform for the current session
+      parameters:
+        - $ref: "#/components/parameters/SocialPlatform"
+      responses:
+        "204":
+          description: Disconnected
+
+  /social-connections/{platform}/sync:
+    post:
+      operationId: syncSocialConnection
+      tags: [social-connections]
+      summary: Fetches recent posts/insights from the Graph API and returns them in dataset-ready form
+      parameters:
+        - $ref: "#/components/parameters/SocialPlatform"
+      responses:
+        "200":
+          description: Fetched posts, ready to run through the existing cleaning pipeline
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SocialSyncResult"
+        "404":
+          description: Not connected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Connected account is ineligible (personal account/profile instead of Business/Page)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "502":
+          description: Graph API request failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
   /storage/objects/{objectPath}:
     get:
       tags: [Storage]
@@ -778,6 +893,14 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
 
 components:
+  parameters:
+    SocialPlatform:
+      name: platform
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [instagram, facebook]
   schemas:
     HealthStatus:
       type: object
@@ -796,6 +919,65 @@ components:
           description: Whether the Gemini AI integration has valid credentials configured on the server.
         message:
           type: string
+
+    MetaAppStatus:
+      type: object
+      required: [configured]
+      properties:
+        configured:
+          type: boolean
+          description: Whether META_APP_ID and META_APP_SECRET are set on the server.
+        message:
+          type: string
+
+    SocialConnection:
+      type: object
+      required: [platform, status, connectedAt]
+      properties:
+        platform:
+          type: string
+          enum: [instagram, facebook]
+        status:
+          type: string
+          enum: [connected, ineligible]
+        ineligibleReason:
+          type: ["string", "null"]
+          description: Set when status is "ineligible" (e.g. personal account/profile, not a Business account or Page).
+        accountId:
+          type: ["string", "null"]
+        accountName:
+          type: ["string", "null"]
+        connectedAt:
+          type: string
+          format: date-time
+        lastSyncedAt:
+          type: ["string", "null"]
+          format: date-time
+
+    SocialSyncResult:
+      type: object
+      required: [platform, accountName, headers, rows, postCount, fetchedAt]
+      properties:
+        platform:
+          type: string
+          enum: [instagram, facebook]
+        accountName:
+          type: string
+        headers:
+          type: array
+          items:
+            type: string
+          description: Standard field keys present as keys on each row (a subset of the app's standard fields).
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        postCount:
+          type: integer
+        fetchedAt:
+          type: string
+          format: date-time
 
     Profile:
       type: object
