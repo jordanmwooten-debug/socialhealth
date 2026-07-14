@@ -1,0 +1,27 @@
+kind = "data-app"
+previewPath = "/social-intelligence-ai/"
+title = "Social Intelligence AI"
+version = "1.0.0"
+id = "artifacts/social-intelligence-ai"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/social-intelligence-ai/" ]
+localPort = 23221
+
+[services.development]
+run = "pnpm --filter @workspace/social-intelligence-ai run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/social-intelligence-ai", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/social-intelligence-ai/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23221"
+BASE_PATH = "/social-intelligence-ai/"

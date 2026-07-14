@@ -1,3 +1,5 @@
 - [Gemini image compositing for identity-preserving tasks](gemini-image-compositing.md) — flash-image ignores reference photos and copies the other input image's person instead; use the pro model.
 - [Clerk homepage gating](clerk-homepage-gating.md) — even when a task says "gate the whole app", keep `/` public per Clerk's canonical rule; gate only functional pages.
 - [Testing multi-account isolation without browser UI](e2e-account-isolation-testing.md) — Clerk Backend API can mint short-lived session JWTs for curl-based cross-account isolation tests.
+- [TS project-reference stale dist](ts-project-reference-stale-dist.md) — "has no exported member" for a symbol that's clearly in the source means a sibling composite package's `dist/*.d.ts` is stale; rebuild it, don't debug the importing file.
+- [social-intelligence-ai has no Clerk sign-in](social-intelligence-ai-no-auth.md) — its AI features 401 unless a Clerk session cookie already exists from another product on the same domain.

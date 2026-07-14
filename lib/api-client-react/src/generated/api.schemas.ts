@@ -281,6 +281,184 @@ export interface ErrorEnvelope {
   code?: string | null;
 }
 
+export interface CaptionClassificationItem {
+  /** @minLength 1 */
+  id: string;
+  /** @minLength 1 */
+  caption: string;
+}
+
+export interface ClassifyCaptionsInput {
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  captions: CaptionClassificationItem[];
+  /**
+     * @minItems 1
+     * @items.minLength 1
+     */
+  categories: string[];
+  /** @items.minLength 1 */
+  purposes?: string[];
+}
+
+export interface CaptionClassificationResult {
+  id: string;
+  category: string;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  categoryConfidence: number;
+  /** @nullable */
+  secondaryCategory?: string | null;
+  /** @nullable */
+  purpose?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 1
+     * @nullable
+     */
+  purposeConfidence?: number | null;
+  explanation: string;
+}
+
+export interface CaptionClassificationBatchResult {
+  results: CaptionClassificationResult[];
+}
+
+export interface CaptionPerformanceExample {
+  caption: string;
+  /** Short human-readable note on how this caption performed, e.g. "top 10% by engagement rate on Instagram" */
+  performanceSummary: string;
+}
+
+export interface AnalyzeCaptionInput {
+  /** @minLength 1 */
+  caption: string;
+  /** @nullable */
+  platform?: string | null;
+  categories?: string[];
+  purposes?: string[];
+  /** @maxItems 10 */
+  topPerformingExamples?: CaptionPerformanceExample[];
+}
+
+export type CaptionAnalysisPredictedPerformanceLevel = typeof CaptionAnalysisPredictedPerformanceLevel[keyof typeof CaptionAnalysisPredictedPerformanceLevel];
+
+
+export const CaptionAnalysisPredictedPerformanceLevel = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+} as const;
+
+export interface CaptionAnalysis {
+  /** @nullable */
+  predictedCategory?: string | null;
+  /** @nullable */
+  predictedPurpose?: string | null;
+  predictedPerformanceLevel: CaptionAnalysisPredictedPerformanceLevel;
+  strengths: string[];
+  weaknesses: string[];
+  recommendedHook: string;
+  recommendedCta: string;
+  recommendedLength: string;
+  platformTips: string[];
+  suggestedHashtags: string[];
+  revisedCaption: string;
+  explanation: string;
+}
+
+export interface CategoryPerformanceSummary {
+  category: string;
+  /** @minimum 0 */
+  postCount: number;
+  avgEngagementRate: number;
+}
+
+export interface GenerateStrategyInput {
+  /**
+     * @minItems 1
+     * @maxItems 30
+     */
+  categoryPerformance: CategoryPerformanceSummary[];
+  topPurposes?: string[];
+  platforms?: string[];
+  /**
+     * Short human-readable note on current posting cadence, e.g. "3 posts/week on Instagram, 1/week on TikTok"
+     * @nullable
+     */
+  postingCadenceSummary?: string | null;
+  /** @nullable */
+  goals?: string | null;
+  /**
+     * @minimum 1
+     * @maximum 90
+     */
+  planningHorizonDays: number;
+}
+
+export interface ContentCalendarEntry {
+  /** @minimum 0 */
+  dayOffset: number;
+  category: string;
+  /** @nullable */
+  purpose?: string | null;
+  /** @nullable */
+  platform?: string | null;
+  ideaSummary: string;
+}
+
+export interface CategoryRecommendation {
+  category: string;
+  rationale: string;
+  /** e.g. "2x/week" */
+  targetFrequency: string;
+}
+
+export interface ContentStrategy {
+  summary: string;
+  recommendedCategories: CategoryRecommendation[];
+  contentCalendar: ContentCalendarEntry[];
+  risks: string[];
+}
+
+export interface TopPostSummary {
+  captionExcerpt: string;
+  /** @nullable */
+  category?: string | null;
+  /** @nullable */
+  platform?: string | null;
+  engagementRate: number;
+}
+
+export interface SummarizeReportInput {
+  /**
+     * e.g. "March 2026"
+     * @minLength 1
+     */
+  periodLabel: string;
+  /** @maxItems 30 */
+  categoryPerformance: CategoryPerformanceSummary[];
+  /** @maxItems 10 */
+  topPosts: TopPostSummary[];
+  /** @nullable */
+  totalPosts?: number | null;
+  /** @nullable */
+  avgEngagementRate?: number | null;
+  /** @nullable */
+  previousPeriodAvgEngagementRate?: number | null;
+}
+
+export interface MonthlyReportSummary {
+  executiveSummary: string;
+  keyWins: string[];
+  areasForImprovement: string[];
+  recommendations: string[];
+}
+
 export interface UploadUrlRequest {
   /** @minLength 1 */
   name: string;

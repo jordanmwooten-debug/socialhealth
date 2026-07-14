@@ -1,0 +1,542 @@
+Build a polished, full-stack web application called “Social Intelligence AI.”
+
+PURPOSE
+
+The application should allow nonprofit organizations, foundations, small businesses, and social media managers to upload historical social media data and receive automated performance analysis, AI-powered post classification, caption recommendations, and a future content strategy.
+
+The application should feel like a real SaaS analytics product rather than a basic CSV dashboard.
+
+TECH STACK
+
+Use:
+
+* Python
+* Streamlit or a similarly simple Replit-compatible frontend framework
+* Pandas for data processing
+* Plotly for interactive visualizations
+* SQLite for local data storage
+* OpenAI API integration for AI analysis
+* Environment variables for API keys
+* Modular, clearly documented code
+* Responsive styling that works on desktop and mobile
+
+Do not hard-code private API keys.
+
+CORE WORKFLOW
+
+1. The user lands on a professional home page.
+2. The user uploads a CSV or Excel file containing historical social media data.
+3. The application previews and validates the data.
+4. The user maps their uploaded columns to standard fields.
+5. The application cleans and standardizes the data.
+6. The application calculates performance metrics.
+7. The user views an interactive performance dashboard.
+8. The user can paste a new caption into an AI caption analyzer.
+9. The user can generate a recommended monthly content strategy.
+10. The user can download cleaned data, classified data, and strategy reports.
+
+DESIGN
+
+Create a modern analytics dashboard with:
+
+* A clean white or light-gray background
+* Dark text
+* Rounded cards
+* Professional typography
+* A blue or purple accent color
+* A left-side navigation menu
+* Clear charts and metric cards
+* Helpful tooltips
+* Empty states and error messages
+* Loading indicators for AI requests
+
+The app should include these navigation pages:
+
+1. Home
+2. Upload Data
+3. Data Quality
+4. Performance Dashboard
+5. Content Categories
+6. AI Caption Analyzer
+7. Content Strategy
+8. Export Center
+9. Settings
+
+HOME PAGE
+
+Include:
+
+* Product name: Social Intelligence AI
+* Tagline: “Turn historical social content into smarter future strategy.”
+* A short explanation of the product
+* A prominent “Upload Your Data” button
+* Three benefit cards:
+
+  * Understand performance
+  * Classify content automatically
+  * Plan future posts with AI
+* A sample workflow diagram
+* Privacy notice explaining that uploaded data is processed only for analysis
+
+UPLOAD DATA PAGE
+
+Allow users to upload:
+
+* CSV files
+* XLSX files
+
+After upload:
+
+* Display the file name
+* Display row count
+* Display column count
+* Show a preview of the first 20 rows
+* Let the user choose the relevant worksheet when an Excel file contains multiple sheets
+* Detect likely columns automatically
+* Let users manually map columns
+
+Create standard fields for:
+
+* Post ID
+* Post date
+* Platform
+* Caption
+* Content category
+* Content purpose
+* Post type
+* Likes
+* Comments
+* Shares
+* Saves
+* Reactions
+* Reach
+* Impressions
+* Video views
+* Link clicks
+* Followers
+
+The application should work even when some of these columns are missing.
+
+DATA CLEANING
+
+Create a reusable data-cleaning pipeline that:
+
+* Standardizes column names
+* Trims unnecessary spaces
+* Converts dates into a consistent format
+* Converts engagement columns into numeric values
+* Handles commas and currency symbols in numeric fields
+* Removes fully blank rows
+* Identifies exact duplicate posts
+* Identifies possible duplicate captions
+* Handles missing values safely
+* Standardizes platform names
+* Standardizes category capitalization
+* Flags impossible or suspicious values
+* Preserves the original uploaded data
+* Creates a cleaned copy
+
+Create a downloadable data-quality report showing:
+
+* Missing values by column
+* Duplicate row count
+* Invalid date count
+* Invalid metric count
+* Columns included
+* Columns missing
+* Cleaning actions performed
+
+CALCULATED METRICS
+
+Calculate the following whenever the necessary data is available:
+
+Total engagement =
+likes + comments + shares + saves + reactions
+
+Engagement rate by reach =
+total engagement / reach
+
+Engagement rate by impressions =
+total engagement / impressions
+
+Follower engagement rate =
+total engagement / followers
+
+Virality rate =
+shares / reach
+
+Comment rate =
+comments / reach
+
+Save rate =
+saves / reach
+
+Click-through rate =
+link clicks / impressions
+
+Video view rate =
+video views / impressions
+
+Avoid division-by-zero errors. Clearly label which formula is being used.
+
+PERFORMANCE DASHBOARD
+
+Create metric cards for:
+
+* Total posts
+* Total engagement
+* Average engagement per post
+* Average engagement rate
+* Total reach
+* Total impressions
+* Best-performing platform
+* Best-performing category
+
+Include interactive filters for:
+
+* Date range
+* Platform
+* Content category
+* Content purpose
+* Post type
+
+Include charts for:
+
+* Engagement over time
+* Number of posts over time
+* Performance by platform
+* Performance by content category
+* Performance by content purpose
+* Performance by post type
+* Best posting day of the week
+* Best posting hour
+* Reach versus engagement
+* Top-performing posts
+* Lowest-performing posts
+
+Let users choose whether rankings are based on:
+
+* Total engagement
+* Engagement rate
+* Reach
+* Impressions
+* Shares
+* Comments
+* Saves
+* Video views
+
+CONTENT CATEGORY ANALYSIS
+
+Create a section that compares categories such as:
+
+* Board-related
+* Foundation news
+* Grantee spotlight
+* Holiday
+* Scholarship
+* Grant-related
+* Event promotion
+* Video
+* Community engagement
+* Other
+
+Do not assume that every dataset contains these categories. Use the uploaded categories when available.
+
+For every category, show:
+
+* Number of posts
+* Percentage of total posts
+* Average engagement
+* Median engagement
+* Average engagement rate
+* Total reach
+* Best-performing post
+* Worst-performing post
+* Trend over time
+
+Highlight categories that are:
+
+* Overrepresented but underperforming
+* Underrepresented but high-performing
+* Improving over time
+* Declining over time
+
+AI AUTOMATIC CLASSIFICATION
+
+Create an AI classifier that reads the caption and predicts:
+
+* Primary content category
+* Primary content purpose
+* Secondary category, when relevant
+* Confidence score
+* Brief explanation
+
+The system should first use categories found in the uploaded dataset.
+
+When historical labeled data is available:
+
+* Use previous captions and labels as examples in the AI prompt
+* Retrieve the most similar historical captions
+* Ask the AI to select from the organization’s existing categories
+* Avoid inventing a new category unless no existing category fits
+
+When no categories exist:
+
+* Suggest a reasonable category system
+* Allow the user to approve or edit it before classification
+
+Allow users to:
+
+* Classify all uncategorized posts
+* Review suggested labels
+* Edit labels
+* Accept labels individually
+* Accept all high-confidence labels
+* Download the classified dataset
+
+AI CAPTION ANALYZER
+
+Create a form where the user can enter:
+
+* Draft caption
+* Intended platform
+* Intended category
+* Intended goal
+* Optional desired tone
+
+After submission, return:
+
+* Predicted category
+* Predicted content purpose
+* Similar historical posts
+* Historical average performance for similar posts
+* Predicted performance level:
+
+  * Low
+  * Below average
+  * Average
+  * Above average
+  * High
+* Strongest part of the caption
+* Weakest part of the caption
+* Recommended opening hook
+* Recommended call to action
+* Recommended length
+* Platform-specific recommendations
+* Suggested hashtags
+* Revised caption
+* Explanation of the recommendations
+
+Do not present the prediction as guaranteed. Clearly state that it is an estimate based on historical patterns.
+
+SIMILARITY ANALYSIS
+
+Use caption embeddings or TF-IDF similarity to identify historical posts similar to the proposed caption.
+
+Show up to five similar posts with:
+
+* Date
+* Platform
+* Category
+* Caption excerpt
+* Engagement
+* Engagement rate
+* Similarity score
+
+CONTENT STRATEGY GENERATOR
+
+Create a strategy generator with inputs for:
+
+* Month or date range
+* Number of planned posts
+* Platforms
+* Primary organizational goals
+* Important dates
+* Required content categories
+* Campaign themes
+* Optional notes
+
+Generate a strategy using the uploaded historical data.
+
+The output should include:
+
+* Executive summary
+* Recommended content mix
+* Recommended number of posts per category
+* Recommended platform mix
+* Recommended posting days
+* Recommended posting times
+* High-performing themes to repeat
+* Underperforming patterns to avoid
+* Content gaps
+* Five to fifteen post ideas
+* Suggested calls to action
+* Suggested experiments
+* Metrics to monitor
+
+Explain which recommendations are supported by the historical data and which are general AI suggestions.
+
+MONTHLY CONTENT CALENDAR
+
+Create an optional calendar view.
+
+For each planned post, include:
+
+* Suggested date
+* Suggested time
+* Platform
+* Category
+* Goal
+* Caption concept
+* Call to action
+* Status
+
+Allow users to edit the calendar and download it as CSV or Excel.
+
+AI MONTHLY REPORT
+
+Generate a downloadable report containing:
+
+* Monthly performance summary
+* Key metrics
+* Top-performing posts
+* Category insights
+* Platform insights
+* Posting-time insights
+* Content gaps
+* Recommended next steps
+* AI-generated executive summary
+
+Allow the report to be downloaded as HTML and, when practical, PDF.
+
+EXPORT CENTER
+
+Allow downloads for:
+
+* Cleaned dataset
+* Classified dataset
+* Data-quality report
+* Performance summary
+* Content-category summary
+* Monthly content calendar
+* AI strategy report
+
+Use clear file names that include the current date.
+
+SETTINGS
+
+Include settings for:
+
+* OpenAI API key status
+* Default organization name
+* Default platforms
+* Default engagement-rate formula
+* Minimum confidence threshold for automatic classification
+* Whether uploaded data should be saved locally
+* Reset application data
+
+DEMO DATA
+
+Include a clearly labeled demo dataset so the application can be explored before uploading a real file.
+
+The demo data should contain at least 100 fictional social media posts across Facebook, Instagram, and LinkedIn.
+
+Include fictional categories such as:
+
+* Foundation news
+* Grantee spotlight
+* Board-related
+* Holiday
+* Scholarship
+* Grant-related
+* Event promotion
+* Video
+
+Do not use real private organizational data in the demo dataset.
+
+ERROR HANDLING
+
+The app must:
+
+* Explain when required columns are missing
+* Continue working with partial datasets
+* Prevent crashes caused by blank files
+* Handle malformed dates
+* Handle text in numeric columns
+* Handle API failures
+* Handle missing API keys
+* Show friendly error messages
+* Let users retry failed AI requests
+* Cache expensive calculations where appropriate
+
+PRIVACY AND SECURITY
+
+* Never expose API keys
+* Do not send the entire dataset to the AI model unnecessarily
+* Only send the minimum relevant caption examples
+* Clearly tell users when data will be sent to an external AI service
+* Add a confirmation toggle before the first AI request
+* Sanitize uploaded file names
+* Restrict uploads to CSV and XLSX
+* Add reasonable upload-size limits
+
+CODE ORGANIZATION
+
+Organize the project into modules such as:
+
+* app.py
+* data_loader.py
+* data_cleaner.py
+* metrics.py
+* charts.py
+* ai_classifier.py
+* caption_analyzer.py
+* strategy_generator.py
+* exports.py
+* database.py
+* utils.py
+* requirements.txt
+* README.md
+* .env.example
+
+README
+
+Create a complete README that explains:
+
+* What the application does
+* How to run it in Replit
+* How to add an OpenAI API key
+* Accepted file formats
+* Expected columns
+* How metrics are calculated
+* Privacy limitations
+* Known limitations
+* Future improvements
+
+BUILD ORDER
+
+Build the application in phases:
+
+Phase 1:
+
+* File upload
+* Column mapping
+* Data cleaning
+* Dashboard
+* CSV export
+
+Phase 2:
+
+* AI classification
+* Category review
+* Caption analyzer
+
+Phase 3:
+
+* Strategy generator
+* Content calendar
+* Reports
+
+First produce a working Phase 1 application. Then implement the remaining phases without breaking the earlier functionality.
+
+Use clean sample data and test every major workflow before considering the application complete.
