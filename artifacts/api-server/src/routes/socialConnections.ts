@@ -6,6 +6,7 @@ import {
   SyncSocialConnectionResponse,
 } from "@workspace/api-zod";
 import { ensureAnonSession } from "../middlewares/anonSession";
+import { optionalAuth } from "../middlewares/optionalAuth";
 import { logger } from "../lib/logger";
 import {
   buildAuthorizeUrl,
@@ -21,21 +22,38 @@ import {
 import {
   deleteConnection,
   getConnection,
+  linkSessionToUser,
   listConnections,
   needsRefresh,
   touchLastSynced,
   upsertConnection,
+  type Identity,
   type Platform,
 } from "../lib/socialConnectionsService";
 
 const router: IRouter = Router();
 
-// This app (Social Intelligence AI) has no Clerk sign-in of its own, so these
-// routes are scoped to an anonymous session cookie instead of requireAuth.
-// They must stay mounted before the profile/products/generations/feedback
-// routers, whose blanket `router.use(requireAuth)` would otherwise 401 these
-// requests before Express ever reaches this router (see routes/index.ts).
+// This app (Social Intelligence AI) has no sign-in UI of its own yet (Task
+// #15), so these routes can't use `requireAuth` -- they must keep working for
+// anonymous visitors. They scope by an anonymous session cookie, but prefer a
+// real Clerk user id when one is available (`optionalAuth`, non-blocking),
+// migrating that session's connections to the user the first time both are
+// seen together. These routers must stay mounted before the
+// profile/products/generations/feedback routers, whose blanket
+// `router.use(requireAuth)` would otherwise 401 these requests before Express
+// ever reaches this router (see routes/index.ts).
 router.use(ensureAnonSession);
+router.use(optionalAuth);
+router.use(async (req, _res, next) => {
+  if (req.userId) {
+    await linkSessionToUser(req.socialSessionId!, req.userId);
+  }
+  next();
+});
+
+function identityOf(req: { socialSessionId?: string; userId?: string }): Identity {
+  return { sessionId: req.socialSessionId!, userId: req.userId };
+}
 
 const PLATFORMS: Platform[] = ["instagram", "facebook"];
 
@@ -43,8 +61,8 @@ function isPlatform(value: string): value is Platform {
   return (PLATFORMS as string[]).includes(value);
 }
 
-/** In-memory OAuth state store: maps a short-lived state token to the session that started the flow. Entries expire after 10 minutes. */
-const pendingStates = new Map<string, { sessionId: string; expiresAt: number }>();
+/** In-memory OAuth state store: maps a short-lived state token to the identity that started the flow. Entries expire after 10 minutes. */
+const pendingStates = new Map<string, { identity: Identity; expiresAt: number }>();
 
 function pruneExpiredStates(): void {
   const now = Date.now();
@@ -93,7 +111,7 @@ router.get("/social-connections/status", (_req, res) => {
 });
 
 router.get("/social-connections", async (req, res) => {
-  const rows = await listConnections(req.socialSessionId!);
+  const rows = await listConnections(identityOf(req));
   res.json(ListSocialConnectionsResponse.parse(rows.map(connectionToResponse)));
 });
 
@@ -111,7 +129,7 @@ router.get("/social-connections/:platform/authorize", (req, res) => {
 
   pruneExpiredStates();
   const state = randomUUID();
-  pendingStates.set(state, { sessionId: req.socialSessionId!, expiresAt: Date.now() + 10 * 60 * 1000 });
+  pendingStates.set(state, { identity: identityOf(req), expiresAt: Date.now() + 10 * 60 * 1000 });
 
   try {
     const url = buildAuthorizeUrl(callbackUrl(req, platform), state);
@@ -161,7 +179,7 @@ router.get("/social-connections/:platform/callback", async (req, res) => {
     if (platform === "facebook") {
       if (!page) {
         await upsertConnection({
-          sessionId: pending.sessionId,
+          identity: pending.identity,
           platform: "facebook",
           status: "ineligible",
           ineligibleReason:
@@ -181,7 +199,7 @@ router.get("/social-connections/:platform/callback", async (req, res) => {
         return;
       }
       await upsertConnection({
-        sessionId: pending.sessionId,
+        identity: pending.identity,
         platform: "facebook",
         status: "connected",
         ineligibleReason: null,
@@ -194,7 +212,7 @@ router.get("/social-connections/:platform/callback", async (req, res) => {
     } else {
       if (!igBusinessAccountId) {
         await upsertConnection({
-          sessionId: pending.sessionId,
+          identity: pending.identity,
           platform: "instagram",
           status: "ineligible",
           ineligibleReason:
@@ -214,7 +232,7 @@ router.get("/social-connections/:platform/callback", async (req, res) => {
         return;
       }
       await upsertConnection({
-        sessionId: pending.sessionId,
+        identity: pending.identity,
         platform: "instagram",
         status: "connected",
         ineligibleReason: null,
@@ -240,7 +258,7 @@ router.delete("/social-connections/:platform", async (req, res) => {
     res.status(404).json({ error: "Unknown platform" });
     return;
   }
-  await deleteConnection(req.socialSessionId!, platform);
+  await deleteConnection(identityOf(req), platform);
   res.status(204).send();
 });
 
@@ -251,7 +269,8 @@ router.post("/social-connections/:platform/sync", async (req, res) => {
     return;
   }
 
-  const connection = await getConnection(req.socialSessionId!, platform);
+  const identity = identityOf(req);
+  const connection = await getConnection(identity, platform);
   if (!connection) {
     res.status(404).json({ error: "Not connected", code: "not_connected" });
     return;
@@ -270,7 +289,7 @@ router.post("/social-connections/:platform/sync", async (req, res) => {
       const refreshed = await exchangeForLongLivedToken(accessToken);
       accessToken = refreshed.accessToken;
       await upsertConnection({
-        sessionId: req.socialSessionId!,
+        identity,
         platform,
         status: "connected",
         ineligibleReason: null,
@@ -287,7 +306,7 @@ router.post("/social-connections/:platform/sync", async (req, res) => {
         ? await fetchInstagramPosts(accessToken, connection.accountId!)
         : await fetchFacebookPagePosts(accessToken, connection.accountId!);
 
-    await touchLastSynced(req.socialSessionId!, platform);
+    await touchLastSynced(identity, platform);
 
     res.json(
       SyncSocialConnectionResponse.parse({
