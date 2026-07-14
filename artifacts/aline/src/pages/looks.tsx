@@ -7,13 +7,18 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { StorageImage } from "@/components/storage-image";
-import { Trash2, ExternalLink, Sparkles } from "lucide-react";
+import { Trash2, ExternalLink, Sparkles, Download, Loader2 } from "lucide-react";
 import { Link } from "wouter";
+import { downloadImageAsJpeg, slugifyFilename } from "@/lib/downloadImage";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Looks() {
   const { data: looks = [], isLoading } = useListSavedLooks();
   const clearLooks = useClearSavedLooks();
   const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [imageBlobs, setImageBlobs] = useState<Record<number, Blob>>({});
+  const [downloadingId, setDownloadingId] = useState<number | null>(null);
 
   const handleClear = () => {
     if (confirm("Are you sure you want to clear all saved looks?")) {
@@ -22,6 +27,26 @@ export default function Looks() {
           queryClient.invalidateQueries({ queryKey: getListSavedLooksQueryKey() });
         }
       });
+    }
+  };
+
+  const handleDownload = async (look: (typeof looks)[number]) => {
+    const blob = imageBlobs[look.id];
+    if (!blob) return;
+    setDownloadingId(look.id);
+    try {
+      const filename = `${slugifyFilename(look.productName || "look")}.jpg`;
+      // JPEG is the format Instagram re-encodes photo uploads to anyway, and
+      // produces a much smaller file than PNG for a photographic try-on image.
+      await downloadImageAsJpeg(blob, filename);
+    } catch (err) {
+      toast({
+        title: "Couldn't download this look",
+        description: err instanceof Error ? err.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setDownloadingId(null);
     }
   };
 
@@ -77,6 +102,9 @@ export default function Looks() {
                     objectPath={look.generatedImageUrl}
                     alt={look.productName}
                     className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
+                    onBlobLoaded={(blob) =>
+                      setImageBlobs((prev) => (prev[look.id] ? prev : { ...prev, [look.id]: blob }))
+                    }
                   />
                 ) : (
                   <img
@@ -88,6 +116,23 @@ export default function Looks() {
                 
                 {/* Overlay actions */}
                 <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center gap-3">
+                  {look.generatedImageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => handleDownload(look)}
+                      disabled={!imageBlobs[look.id] || downloadingId === look.id}
+                      title="Download for Instagram (JPEG)"
+                      className="h-10 px-4 bg-white text-primary flex items-center justify-center text-sm font-medium hover:bg-white/90 transition-colors shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      {downloadingId === look.id ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <>
+                          Save <Download className="ml-2 w-3 h-3" />
+                        </>
+                      )}
+                    </button>
+                  )}
                   <a 
                     href={look.canonicalUrl} 
                     target="_blank" 

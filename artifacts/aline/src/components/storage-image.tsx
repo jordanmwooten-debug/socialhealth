@@ -6,9 +6,10 @@ import { cn } from "@/lib/utils";
 interface StorageImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   objectPath: string;
   fallback?: React.ReactNode;
+  onBlobLoaded?: (blob: Blob) => void;
 }
 
-export function StorageImage({ objectPath, className, fallback, ...props }: StorageImageProps) {
+export function StorageImage({ objectPath, className, fallback, onBlobLoaded, ...props }: StorageImageProps) {
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
 
   // Stored objectPath values look like "/objects/uploads/<uuid>" (the full
@@ -29,9 +30,11 @@ export function StorageImage({ objectPath, className, fallback, ...props }: Stor
     if (blob) {
       const url = URL.createObjectURL(blob);
       setObjectUrl(url);
+      onBlobLoaded?.(blob);
       return () => URL.revokeObjectURL(url);
     }
     return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blob]);
 
   if (isLoading) {
