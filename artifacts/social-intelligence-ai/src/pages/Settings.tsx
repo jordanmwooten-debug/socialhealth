@@ -21,7 +21,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { useGetAiStatus } from "@workspace/api-client-react";
+import { disconnectSocialConnection, useGetAiStatus } from "@workspace/api-client-react";
 import { useDataset } from "@/lib/dataEngine/DatasetContext";
 import { clearAllAppData } from "@/lib/dataEngine/storage";
 import { DEFAULT_SETTINGS, clearAiConsentAcknowledged, clearSettings, loadSettings, saveSettings, type AppSettings } from "@/lib/dataEngine/settings";
@@ -100,7 +100,15 @@ export default function SettingsPage() {
     clearSettings();
     setSettings({ ...DEFAULT_SETTINGS });
     setIsDirty(false);
-    toast({ title: "All local data cleared", description: "Your dataset, generated reports, and preferences have been reset." });
+    // Disconnect any connected Instagram/Facebook accounts too -- they're stored
+    // server-side (keyed by session cookie), so clearing local storage alone
+    // would leave them connected. Disconnect is idempotent, so it's safe to call
+    // for a platform that was never connected.
+    void Promise.allSettled([
+      disconnectSocialConnection("instagram"),
+      disconnectSocialConnection("facebook"),
+    ]);
+    toast({ title: "All local data cleared", description: "Your dataset, generated reports, connected accounts, and preferences have been reset." });
   }
 
   return (
