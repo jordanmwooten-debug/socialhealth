@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
 import {
   GetSocialConnectionsStatusResponse,
@@ -30,6 +29,11 @@ import {
   type Identity,
   type Platform,
 } from "../lib/socialConnectionsService";
+import {
+  consumePendingOauthState,
+  createPendingOauthState,
+  pruneExpiredOauthStates,
+} from "../lib/oauthPendingStatesService";
 
 const router: IRouter = Router();
 
@@ -59,16 +63,6 @@ const PLATFORMS: Platform[] = ["instagram", "facebook"];
 
 function isPlatform(value: string): value is Platform {
   return (PLATFORMS as string[]).includes(value);
-}
-
-/** In-memory OAuth state store: maps a short-lived state token to the identity that started the flow. Entries expire after 10 minutes. */
-const pendingStates = new Map<string, { identity: Identity; expiresAt: number }>();
-
-function pruneExpiredStates(): void {
-  const now = Date.now();
-  for (const [state, entry] of pendingStates) {
-    if (entry.expiresAt < now) pendingStates.delete(state);
-  }
 }
 
 function callbackUrl(req: { protocol: string; get(name: string): string | undefined }, platform: string): string {
@@ -115,7 +109,7 @@ router.get("/social-connections", async (req, res) => {
   res.json(ListSocialConnectionsResponse.parse(rows.map(connectionToResponse)));
 });
 
-router.get("/social-connections/:platform/authorize", (req, res) => {
+router.get("/social-connections/:platform/authorize", async (req, res) => {
   const { platform } = req.params;
   if (!isPlatform(platform)) {
     res.status(404).json({ error: "Unknown platform" });
@@ -127,9 +121,8 @@ router.get("/social-connections/:platform/authorize", (req, res) => {
     return;
   }
 
-  pruneExpiredStates();
-  const state = randomUUID();
-  pendingStates.set(state, { identity: identityOf(req), expiresAt: Date.now() + 10 * 60 * 1000 });
+  void pruneExpiredOauthStates();
+  const state = await createPendingOauthState(identityOf(req));
 
   try {
     const url = buildAuthorizeUrl(callbackUrl(req, platform), state);
@@ -161,10 +154,8 @@ router.get("/social-connections/:platform/callback", async (req, res) => {
     return;
   }
 
-  pruneExpiredStates();
-  const pending = pendingStates.get(state);
-  pendingStates.delete(state);
-  if (!pending) {
+  const identity = await consumePendingOauthState(state);
+  if (!identity) {
     res.redirect(
       appRedirectUrl(req, `connectError=${encodeURIComponent("This connection link expired. Please try again.")}`),
     );
@@ -179,7 +170,7 @@ router.get("/social-connections/:platform/callback", async (req, res) => {
     if (platform === "facebook") {
       if (!page) {
         await upsertConnection({
-          identity: pending.identity,
+          identity,
           platform: "facebook",
           status: "ineligible",
           ineligibleReason:
@@ -199,7 +190,7 @@ router.get("/social-connections/:platform/callback", async (req, res) => {
         return;
       }
       await upsertConnection({
-        identity: pending.identity,
+        identity,
         platform: "facebook",
         status: "connected",
         ineligibleReason: null,
@@ -212,7 +203,7 @@ router.get("/social-connections/:platform/callback", async (req, res) => {
     } else {
       if (!igBusinessAccountId) {
         await upsertConnection({
-          identity: pending.identity,
+          identity,
           platform: "instagram",
           status: "ineligible",
           ineligibleReason:
@@ -232,7 +223,7 @@ router.get("/social-connections/:platform/callback", async (req, res) => {
         return;
       }
       await upsertConnection({
-        identity: pending.identity,
+        identity,
         platform: "instagram",
         status: "connected",
         ineligibleReason: null,
