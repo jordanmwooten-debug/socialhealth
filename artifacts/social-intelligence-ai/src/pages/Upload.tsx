@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { ConnectAccounts } from "@/components/ConnectAccounts";
 import { useDataset } from "@/lib/dataEngine/DatasetContext";
 import { ACCEPTED_EXTENSIONS, FileLoadError, listWorksheets, parseFile } from "@/lib/dataEngine/fileLoader";
 import { autoDetectColumnMapping } from "@/lib/dataEngine/columnMapping";
@@ -218,6 +219,8 @@ export default function UploadPage() {
           </CardContent>
         </Card>
       )}
+
+      {step === "select" && <ConnectAccounts />}
 
       {step === "sheet" && (
         <Card>

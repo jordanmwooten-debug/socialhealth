@@ -15,6 +15,65 @@ export interface AiStatus {
   message?: string;
 }
 
+export interface MetaAppStatus {
+  /** Whether META_APP_ID and META_APP_SECRET are set on the server. */
+  configured: boolean;
+  message?: string;
+}
+
+export type SocialConnectionPlatform = typeof SocialConnectionPlatform[keyof typeof SocialConnectionPlatform];
+
+
+export const SocialConnectionPlatform = {
+  instagram: 'instagram',
+  facebook: 'facebook',
+} as const;
+
+export type SocialConnectionStatus = typeof SocialConnectionStatus[keyof typeof SocialConnectionStatus];
+
+
+export const SocialConnectionStatus = {
+  connected: 'connected',
+  ineligible: 'ineligible',
+} as const;
+
+export interface SocialConnection {
+  platform: SocialConnectionPlatform;
+  status: SocialConnectionStatus;
+  /**
+     * Set when status is "ineligible" (e.g. personal account/profile, not a Business account or Page).
+     * @nullable
+     */
+  ineligibleReason?: string | null;
+  /** @nullable */
+  accountId?: string | null;
+  /** @nullable */
+  accountName?: string | null;
+  connectedAt: string;
+  /** @nullable */
+  lastSyncedAt?: string | null;
+}
+
+export type SocialSyncResultPlatform = typeof SocialSyncResultPlatform[keyof typeof SocialSyncResultPlatform];
+
+
+export const SocialSyncResultPlatform = {
+  instagram: 'instagram',
+  facebook: 'facebook',
+} as const;
+
+export type SocialSyncResultRowsItem = { [key: string]: unknown };
+
+export interface SocialSyncResult {
+  platform: SocialSyncResultPlatform;
+  accountName: string;
+  /** Standard field keys present as keys on each row (a subset of the app's standard fields). */
+  headers: string[];
+  rows: SocialSyncResultRowsItem[];
+  postCount: number;
+  fetchedAt: string;
+}
+
 export interface Profile {
   id: number;
   name: string;

@@ -6,3 +6,4 @@ export * from "./generations";
 export * from "./generationItems";
 export * from "./feedback";
 export * from "./usageEvents";
+export * from "./socialConnections";

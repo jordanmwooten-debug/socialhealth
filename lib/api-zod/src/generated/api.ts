@@ -806,6 +806,87 @@ export const SummarizeMonthlyReportResponse = zod.object({
 
 
 /**
+ * Cheap configuration check for the Connected Accounts panel. Does not call the
+ * Graph API -- it only verifies the server has Meta app credentials configured,
+ * so the UI can show a clear "not set up yet" state instead of a broken button.
+ * @summary Reports whether the Meta developer app (Instagram + Facebook) is configured
+ */
+export const GetSocialConnectionsStatusResponse = zod.object({
+  "configured": zod.boolean().describe('Whether META_APP_ID and META_APP_SECRET are set on the server.'),
+  "message": zod.string().optional()
+})
+
+
+/**
+ * @summary List the current session's Instagram/Facebook connections
+ */
+export const ListSocialConnectionsResponseItem = zod.object({
+  "platform": zod.enum(['instagram', 'facebook']),
+  "status": zod.enum(['connected', 'ineligible']),
+  "ineligibleReason": zod.string().nullish().describe('Set when status is \"ineligible\" (e.g. personal account\/profile, not a Business account or Page).'),
+  "accountId": zod.string().nullish(),
+  "accountName": zod.string().nullish(),
+  "connectedAt": zod.coerce.date(),
+  "lastSyncedAt": zod.coerce.date().nullish()
+})
+export const ListSocialConnectionsResponse = zod.array(ListSocialConnectionsResponseItem)
+
+
+/**
+ * The frontend navigates the browser directly to this URL (e.g.
+ * `window.location.href`) rather than calling it via fetch. It redirects to
+ * Meta's OAuth dialog and, after the user approves, Meta redirects back to
+ * the callback endpoint below.
+ * @summary Starts the Meta OAuth flow for the given platform (browser redirect, not a fetch call)
+ */
+export const AuthorizeSocialConnectionParams = zod.object({
+  "platform": zod.enum(['instagram', 'facebook'])
+})
+
+export const AuthorizeSocialConnectionResponse = zod.void()
+
+
+/**
+ * Meta redirects the browser here with `code`/`state` (on approval) or `error`
+ * (on denial) query params. This is a pure browser-redirect target, never called
+ * via fetch, so those query params aren't declared formally here.
+ * @summary Meta OAuth redirect target -- exchanges the code and redirects back to the app
+ */
+export const SocialConnectionCallbackParams = zod.object({
+  "platform": zod.enum(['instagram', 'facebook'])
+})
+
+export const SocialConnectionCallbackResponse = zod.void()
+
+
+/**
+ * @summary Disconnect the given platform for the current session
+ */
+export const DisconnectSocialConnectionParams = zod.object({
+  "platform": zod.enum(['instagram', 'facebook'])
+})
+
+export const DisconnectSocialConnectionResponse = zod.void()
+
+
+/**
+ * @summary Fetches recent posts/insights from the Graph API and returns them in dataset-ready form
+ */
+export const SyncSocialConnectionParams = zod.object({
+  "platform": zod.enum(['instagram', 'facebook'])
+})
+
+export const SyncSocialConnectionResponse = zod.object({
+  "platform": zod.enum(['instagram', 'facebook']),
+  "accountName": zod.string(),
+  "headers": zod.array(zod.string()).describe('Standard field keys present as keys on each row (a subset of the app\'s standard fields).'),
+  "rows": zod.array(zod.record(zod.string(), zod.unknown())),
+  "postCount": zod.number(),
+  "fetchedAt": zod.coerce.date()
+})
+
+
+/**
  * @summary Serve an object entity from PRIVATE_OBJECT_DIR
  */
 export const GetStorageObjectParams = zod.object({
