@@ -13,8 +13,8 @@ function sum(values: Array<number | null | undefined>): number {
 
 export interface PostEngagement {
   totalEngagement: number;
-  engagementRate: number | null; // total engagement / reach
-  engagementRateByImpressions: number | null; // total engagement / impressions
+  engagementRate: number | null; // primary rate, per the configured formula (see setEngagementRateBasis)
+  engagementRateByImpressions: number | null; // total engagement / impressions, always available as a secondary figure
 }
 
 /** Total engagement = likes + comments + shares + saves + reactions. Formula: sum of all interaction metrics. */
@@ -22,13 +22,36 @@ export function calcTotalEngagement(post: CleanedPost): number {
   return sum([post.likes, post.comments, post.shares, post.saves, post.reactions]);
 }
 
-/** Engagement rate = total engagement / reach (falls back to impressions if reach is missing). */
+/**
+ * Which metric the "engagement rate" formula divides by. Configurable from Settings
+ * (default engagement-rate formula) so every chart, table, and export that reads
+ * `calcEngagementRate(...).engagementRate` reflects the user's chosen definition.
+ */
+export type EngagementRateBasis = "reach" | "impressions";
+
+let engagementRateBasis: EngagementRateBasis = "reach";
+
+export function setEngagementRateBasis(basis: EngagementRateBasis): void {
+  engagementRateBasis = basis;
+}
+
+export function getEngagementRateBasis(): EngagementRateBasis {
+  return engagementRateBasis;
+}
+
+/**
+ * Engagement rate = total engagement / (reach or impressions, per the configured formula).
+ * Falls back to the other metric when the preferred one is missing on a given post.
+ */
 export function calcEngagementRate(post: CleanedPost): PostEngagement {
   const totalEngagement = calcTotalEngagement(post);
+  const reachRate = safeDivide(totalEngagement, post.reach);
+  const impressionsRate = safeDivide(totalEngagement, post.impressions);
+  const primary = engagementRateBasis === "impressions" ? (impressionsRate ?? reachRate) : (reachRate ?? impressionsRate);
   return {
     totalEngagement,
-    engagementRate: safeDivide(totalEngagement, post.reach),
-    engagementRateByImpressions: safeDivide(totalEngagement, post.impressions),
+    engagementRate: primary,
+    engagementRateByImpressions: impressionsRate,
   };
 }
 

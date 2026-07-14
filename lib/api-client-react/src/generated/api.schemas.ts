@@ -9,6 +9,12 @@ export interface HealthStatus {
   status: string;
 }
 
+export interface AiStatus {
+  /** Whether the Gemini AI integration has valid credentials configured on the server. */
+  configured: boolean;
+  message?: string;
+}
+
 export interface Profile {
   id: number;
   name: string;

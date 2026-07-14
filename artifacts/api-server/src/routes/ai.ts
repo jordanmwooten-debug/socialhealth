@@ -8,13 +8,23 @@ import {
   GenerateContentStrategyResponse,
   SummarizeMonthlyReportBody,
   SummarizeMonthlyReportResponse,
+  GetAiStatusResponse,
 } from "@workspace/api-zod";
-import { requireAuth } from "../middlewares/requireAuth";
-import { AiServiceError, generateStructured, getCached, setCached, Type, type Schema } from "../lib/aiService";
+import { AiServiceError, generateStructured, getAiStatus, getCached, setCached, Type, type Schema } from "../lib/aiService";
 
 const router: IRouter = Router();
 
-router.use(requireAuth);
+// ---------------------------------------------------------------------------
+// GET /ai/status
+// ---------------------------------------------------------------------------
+
+router.get("/ai/status", (_req, res) => {
+  res.json(GetAiStatusResponse.parse(getAiStatus()));
+});
+
+// Note: these endpoints have no `security` requirement in the OpenAPI spec and are
+// shared across multiple frontends (e.g. Social Intelligence AI has no Clerk session
+// of its own), so they intentionally do not gate behind requireAuth.
 
 function handleAiError(req: { log: { error: (obj: unknown, msg: string) => void } }, res: { status: (n: number) => { json: (b: unknown) => void } }, error: unknown, fallbackMessage: string): void {
   if (error instanceof AiServiceError) {

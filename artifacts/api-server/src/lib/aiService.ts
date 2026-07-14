@@ -99,5 +99,23 @@ export async function generateStructured<T>(options: GenerateStructuredOptions<T
   );
 }
 
+/**
+ * Cheap, non-billed check of whether the Gemini integration is configured.
+ * Does not call the model -- it only verifies the credentials this server
+ * would use to reach Gemini are present, so the Settings page can show an
+ * "AI service status" indicator without spending a generation request.
+ */
+export function getAiStatus(): { configured: boolean; message: string } {
+  const hasKey = !!process.env.AI_INTEGRATIONS_GEMINI_API_KEY;
+  const hasBaseUrl = !!process.env.AI_INTEGRATIONS_GEMINI_BASE_URL;
+  if (hasKey && hasBaseUrl) {
+    return { configured: true, message: "Gemini AI integration is configured." };
+  }
+  return {
+    configured: false,
+    message: "Gemini AI integration is not configured. AI-powered features will be unavailable.",
+  };
+}
+
 export { Type };
 export type { Schema };

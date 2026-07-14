@@ -3,3 +3,8 @@
 - [Testing multi-account isolation without browser UI](e2e-account-isolation-testing.md) — Clerk Backend API can mint short-lived session JWTs for curl-based cross-account isolation tests.
 - [TS project-reference stale dist](ts-project-reference-stale-dist.md) — "has no exported member" for a symbol that's clearly in the source means a sibling composite package's `dist/*.d.ts` is stale; rebuild it, don't debug the importing file.
 - [social-intelligence-ai has no Clerk sign-in](social-intelligence-ai-no-auth.md) — its AI features 401 unless a Clerk session cookie already exists from another product on the same domain.
+- [api-server router mount order and blanket requireAuth](api-server-router-mount-order.md) — an unrelated router's unscoped requireAuth can 401 a public route mounted after it; mount order matters.
+- [AI endpoint schema narrower than feature spec](strategy-ai-endpoint-schema-gap.md) — when a task needs fields an out-of-scope AI endpoint doesn't return, compute them client-side and label data-supported vs. general suggestion.
+- [Cheap AI-configured status check](cheap-ai-status-check.md) — expose a config-presence-only `/ai/status` endpoint so a Settings page can show "connected" without spending a billed AI call.
+- [Settings-driven module constants](settings-driven-module-constants.md) — convert a hardcoded threshold/basis constant into a getter synced from persisted settings so every existing caller picks up the new value for free.
+- [Prefilled value missing from checkbox/select options list](prefill-not-in-options-list.md) — a default value not present in the dynamically-derived options list (e.g. platforms from historical data) silently fails to render as selected; union it into the options.

@@ -5,6 +5,8 @@ import NotFound from '@/pages/not-found';
 import { Route, Switch, Router as WouterRouter } from 'wouter';
 import { AppShell } from '@/components/AppShell';
 import { DatasetProvider } from '@/lib/dataEngine/DatasetContext';
+import { AiConsentProvider } from '@/lib/dataEngine/AiConsentContext';
+import { initSettings } from '@/lib/dataEngine/settings';
 import HomePage from '@/pages/Home';
 import UploadPage from '@/pages/Upload';
 import DataQualityPage from '@/pages/DataQuality';
@@ -41,18 +43,22 @@ function Router() {
   );
 }
 
+initSettings();
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <DatasetProvider>
-        <TooltipProvider>
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-            <AppShell>
-              <Router />
-            </AppShell>
-          </WouterRouter>
-          <Toaster />
-        </TooltipProvider>
+        <AiConsentProvider>
+          <TooltipProvider>
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+              <AppShell>
+                <Router />
+              </AppShell>
+            </WouterRouter>
+            <Toaster />
+          </TooltipProvider>
+        </AiConsentProvider>
       </DatasetProvider>
     </QueryClientProvider>
   );

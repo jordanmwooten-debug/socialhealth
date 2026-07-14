@@ -755,6 +755,19 @@ export const GenerateContentStrategyResponse = zod.object({
 
 
 /**
+ * Cheap configuration/connectivity check for the AI settings panel. Does not
+ * make a billed generation request -- it only verifies the AI integration is
+ * configured. Frontends use this to show an "AI service status" indicator
+ * without triggering a real Gemini call.
+ * @summary Reports whether the Gemini-backed AI service is configured and reachable
+ */
+export const GetAiStatusResponse = zod.object({
+  "configured": zod.boolean().describe('Whether the Gemini AI integration has valid credentials configured on the server.'),
+  "message": zod.string().optional()
+})
+
+
+/**
  * @summary Generate an AI executive summary for a monthly performance report
  */
 
