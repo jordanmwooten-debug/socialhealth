@@ -48,6 +48,8 @@ import {
   saveStrategyToStorage,
   saveReportToStorage,
 } from "@/lib/dataEngine/storage";
+import { useAiConsent } from "@/lib/dataEngine/AiConsentContext";
+import { loadSettings } from "@/lib/dataEngine/settings";
 import { StrategyInputsForm, type StrategyInputs } from "@/components/strategy/StrategyInputsForm";
 import { StrategyError, StrategyLoading, StrategyResults } from "@/components/strategy/StrategyResults";
 import { CalendarView } from "@/components/strategy/CalendarView";
@@ -90,19 +92,21 @@ export default function ContentStrategyPage() {
   const categoryInsights = useMemo(() => buildCategoryInsights(categoryAnalysis), [categoryAnalysis]);
 
   const defaults = useMemo(defaultDateRange, []);
-  const [inputs, setInputs] = useState<StrategyInputs>({
+  const [inputs, setInputs] = useState<StrategyInputs>(() => ({
     monthLabel: defaults.label,
     startDate: defaults.start,
     endDate: defaults.end,
     plannedPostCount: 12,
-    platforms: [],
+    // Prefilled from Settings' "default platforms" so recurring users don't re-enter them every time.
+    platforms: loadSettings().defaultPlatforms,
     goals: "",
     importantDates: [],
     requiredCategories: [],
     campaignThemes: [],
     notes: "",
-  });
+  }));
 
+  const { requestAiConsent } = useAiConsent();
   const [lastInput, setLastInput] = useState<GenerateStrategyInput | null>(null);
   const strategyMutation = useGenerateContentStrategy();
   const [calendarEntries, setCalendarEntries] = useState<CalendarPost[]>(() => loadCalendarFromStorage() ?? []);
@@ -111,9 +115,11 @@ export default function ContentStrategyPage() {
 
   const strategy = strategyMutation.data ?? restoredStrategy;
 
-  function handleGenerateStrategy() {
+  async function handleGenerateStrategy() {
     const categoryPerformance = buildCategoryPerformanceSummary(categoryAnalysis);
     if (categoryPerformance.length === 0) return;
+    const consented = await requestAiConsent();
+    if (!consented) return;
 
     const input: GenerateStrategyInput = {
       categoryPerformance,
@@ -198,7 +204,9 @@ export default function ContentStrategyPage() {
   const agg = useMemo(() => aggregateMetrics(posts), [posts]);
   const reportSummary = reportMutation.data ?? reportSummaryOverride;
 
-  function handleGenerateReport() {
+  async function handleGenerateReport() {
+    const consented = await requestAiConsent();
+    if (!consented) return;
     const categoryPerformance = buildCategoryPerformanceSummary(categoryAnalysis);
     const input: SummarizeReportInput = {
       periodLabel: inputs.monthLabel || "This period",
@@ -228,6 +236,7 @@ export default function ContentStrategyPage() {
     return {
       periodLabel: inputs.monthLabel || "This period",
       generatedAt: new Date().toLocaleString(),
+      orgName: loadSettings().defaultOrgName || null,
       keyMetrics: [
         { label: "Total posts", value: agg.postCount.toLocaleString() },
         { label: "Avg. engagement rate", value: agg.avgEngagementRate != null ? `${(agg.avgEngagementRate * 100).toFixed(1)}%` : "--" },
@@ -325,7 +334,7 @@ export default function ContentStrategyPage() {
           <StrategyInputsForm
             value={inputs}
             onChange={setInputs}
-            availablePlatforms={filterOptions.platforms}
+            availablePlatforms={Array.from(new Set([...filterOptions.platforms, ...inputs.platforms]))}
             availableCategories={filterOptions.contentCategories}
             onSubmit={handleGenerateStrategy}
             isSubmitting={strategyMutation.isPending}

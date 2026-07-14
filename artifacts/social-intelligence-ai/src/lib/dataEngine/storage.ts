@@ -125,3 +125,24 @@ export function loadReportFromStorage(): StoredReport | null {
     return null;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Full local reset (Settings page "reset all data"). Removes every key this
+// app writes, but nothing else -- other artifacts on the same domain (e.g.
+// Aline) use a different key prefix and are never touched.
+// ---------------------------------------------------------------------------
+
+const APP_STORAGE_PREFIX = "sia:";
+
+export function clearAllAppData(): void {
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(APP_STORAGE_PREFIX)) keysToRemove.push(key);
+    }
+    for (const key of keysToRemove) localStorage.removeItem(key);
+  } catch {
+    // no-op
+  }
+}

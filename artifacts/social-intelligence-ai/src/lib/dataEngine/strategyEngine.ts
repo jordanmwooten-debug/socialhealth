@@ -6,7 +6,7 @@
 // kept in clearly separate functions so callers can label them accordingly.
 import type { CategoryPerformanceSummary, ContentCalendarEntry } from "@workspace/api-client-react";
 import type { CleanedPost } from "./types";
-import type { CategoryAnalysis, CategoryInsight } from "./categoryAnalysis";
+import { buildCategoryAnalysis, buildCategoryInsights, type CategoryAnalysis, type CategoryInsight } from "./categoryAnalysis";
 import { aggregateMetrics, calcTotalEngagement } from "./metrics";
 import { buildDayOfWeekPerformance, buildGroupPerformance, getFilterOptions } from "./dashboardMetrics";
 
@@ -325,6 +325,71 @@ export function buildPostingTimeInsights(posts: CleanedPost[]): { points: Report
 
 export function getPlatformsFromPosts(posts: CleanedPost[]): string[] {
   return getFilterOptions(posts).platforms;
+}
+
+// ---------------------------------------------------------------------------
+// Monthly report data assembly (shared by the Content Strategy "Report" tab
+// and the Export Center, so both build the exact same document from the same
+// inputs -- the dataset plus whatever AI summary/period is currently stored).
+// ---------------------------------------------------------------------------
+
+import type { MonthlyReportData } from "./exportHelpers";
+import type { MonthlyReportSummary } from "@workspace/api-client-react";
+
+export interface BuildMonthlyReportDataOptions {
+  posts: CleanedPost[];
+  periodLabel: string;
+  orgName?: string | null;
+  summary?: MonthlyReportSummary | null;
+  requiredCategories?: string[];
+}
+
+export function buildMonthlyReportData(options: BuildMonthlyReportDataOptions): MonthlyReportData {
+  const { posts, periodLabel, orgName = null, summary = null, requiredCategories = [] } = options;
+  const agg = aggregateMetrics(posts);
+  const categoryAnalysis = buildCategoryAnalysis(posts);
+  const topPosts = buildTopPostsForReport(posts);
+  const platformInsightsList = buildPlatformInsights(posts);
+  const postingTimeInsights = buildPostingTimeInsights(posts);
+  const contentGaps = buildContentGaps(requiredCategories, categoryAnalysis);
+  const metricsToMonitor = buildMetricsToMonitor(posts);
+
+  return {
+    periodLabel,
+    generatedAt: new Date().toLocaleString(),
+    orgName,
+    keyMetrics: [
+      { label: "Total posts", value: agg.postCount.toLocaleString() },
+      { label: "Avg. engagement rate", value: agg.avgEngagementRate != null ? `${(agg.avgEngagementRate * 100).toFixed(1)}%` : "--" },
+      { label: "Total engagement", value: agg.totalEngagement.toLocaleString() },
+    ],
+    topPosts: topPosts.map((p) => ({
+      captionExcerpt: p.captionExcerpt,
+      category: p.category,
+      platform: p.platform,
+      engagementRatePct: `${(p.engagementRate * 100).toFixed(1)}%`,
+    })),
+    categoryInsights: buildCategoryInsights(categoryAnalysis).map((c) => c.message),
+    platformInsights: platformInsightsList.map((p) => ({
+      platform: p.platform,
+      postCount: p.postCount,
+      avgEngagementRatePct: p.avgEngagementRate != null ? `${(p.avgEngagementRate * 100).toFixed(1)}%` : "--",
+    })),
+    postingTimeInsights: postingTimeInsights.available
+      ? postingTimeInsights.points
+          .filter((p) => p.postCount > 0)
+          .map((p) => ({
+            day: p.day,
+            postCount: p.postCount,
+            avgEngagementRatePct: p.avgEngagementRate != null ? `${(p.avgEngagementRate * 100).toFixed(1)}%` : "--",
+          }))
+      : null,
+    contentGaps,
+    nextSteps: metricsToMonitor,
+    executiveSummary: summary?.executiveSummary ?? null,
+    keyWins: summary?.keyWins ?? [],
+    areasForImprovement: summary?.areasForImprovement ?? [],
+  };
 }
 
 export { aggregateMetrics };

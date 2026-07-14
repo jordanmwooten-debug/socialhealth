@@ -695,6 +695,24 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
 
+  /ai/status:
+    get:
+      operationId: getAiStatus
+      tags: [ai]
+      summary: Reports whether the Gemini-backed AI service is configured and reachable
+      description: |
+        Cheap configuration/connectivity check for the AI settings panel. Does not
+        make a billed generation request -- it only verifies the AI integration is
+        configured. Frontends use this to show an "AI service status" indicator
+        without triggering a real Gemini call.
+      responses:
+        "200":
+          description: AI service status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiStatus"
+
   /ai/summarize-report:
     post:
       operationId: summarizeMonthlyReport
@@ -768,6 +786,16 @@ components:
           type: string
       required:
         - status
+
+    AiStatus:
+      type: object
+      required: [configured]
+      properties:
+        configured:
+          type: boolean
+          description: Whether the Gemini AI integration has valid credentials configured on the server.
+        message:
+          type: string
 
     Profile:
       type: object

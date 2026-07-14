@@ -44,7 +44,7 @@ import {
   chunk,
   classificationId,
   confidenceLabel,
-  HIGH_CONFIDENCE_THRESHOLD,
+  getHighConfidenceThreshold,
   MAX_CAPTIONS_PER_BATCH,
   mergeClassificationResults,
   splitUncategorizedPosts,
@@ -52,6 +52,7 @@ import {
   type ClassificationSuggestion,
 } from "@/lib/dataEngine/aiClassification";
 import type { CleanedPost } from "@/lib/dataEngine/types";
+import { useAiConsent } from "@/lib/dataEngine/AiConsentContext";
 
 function formatNumber(value: number): string {
   return value.toLocaleString(undefined, { maximumFractionDigits: 0 });
@@ -163,9 +164,14 @@ export default function ContentCategoriesPage() {
 
   const bestCategory = analysis.stats[0] ?? null;
   const hadNoExistingCategories = filterOptions.contentCategories.length === 0;
+  const highConfidenceThreshold = getHighConfidenceThreshold();
+
+  const { requestAiConsent } = useAiConsent();
 
   async function runClassification() {
     if (classifiable.length === 0) return;
+    const consented = await requestAiConsent();
+    if (!consented) return;
     setIsClassifying(true);
     setClassifyError(null);
     setSuggestions(null);
@@ -506,14 +512,14 @@ export default function ContentCategoriesPage() {
                             className="gap-1.5"
                             onClick={() =>
                               applyClassifications(
-                                suggestions.filter((s) => s.categoryConfidence >= HIGH_CONFIDENCE_THRESHOLD),
+                                suggestions.filter((s) => s.categoryConfidence >= highConfidenceThreshold),
                               )
                             }
-                            disabled={!suggestions.some((s) => s.categoryConfidence >= HIGH_CONFIDENCE_THRESHOLD)}
+                            disabled={!suggestions.some((s) => s.categoryConfidence >= highConfidenceThreshold)}
                             data-testid="button-accept-high-confidence"
                           >
                             <CheckCheck className="h-3.5 w-3.5" />
-                            Accept all high-confidence ({formatNumber(HIGH_CONFIDENCE_THRESHOLD * 100)}%+)
+                            Accept all high-confidence ({formatNumber(highConfidenceThreshold * 100)}%+)
                           </Button>
                           <Button
                             size="sm"

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './aiStatus';
 export * from './analyzeCaptionInput';
 export * from './captionAnalysis';
 export * from './captionAnalysisPredictedPerformanceLevel';

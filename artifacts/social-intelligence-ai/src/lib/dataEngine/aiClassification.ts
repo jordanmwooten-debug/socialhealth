@@ -3,6 +3,7 @@
 // at 50 captions per call) and merging results back with the source posts.
 import type { CleanedPost } from "./types";
 import type { CaptionClassificationResult } from "@workspace/api-client-react";
+import { getMinConfidenceThreshold } from "./settings";
 
 // Seed list used only when the dataset has no content categories at all yet --
 // the AI is told to prefer these but may propose a better-fitting category
@@ -83,10 +84,16 @@ export function mergeClassificationResults(
   return suggestions;
 }
 
-export const HIGH_CONFIDENCE_THRESHOLD = 0.8;
+/** Default shown until the user changes it in Settings ("minimum confidence threshold for automatic classification"). */
+export const DEFAULT_HIGH_CONFIDENCE_THRESHOLD = 0.8;
 
-export function confidenceLabel(confidence: number): "high" | "medium" | "low" {
-  if (confidence >= HIGH_CONFIDENCE_THRESHOLD) return "high";
+/** Reads the current threshold from Settings (falls back to the default). */
+export function getHighConfidenceThreshold(): number {
+  return getMinConfidenceThreshold();
+}
+
+export function confidenceLabel(confidence: number, threshold = getHighConfidenceThreshold()): "high" | "medium" | "low" {
+  if (confidence >= threshold) return "high";
   if (confidence >= 0.5) return "medium";
   return "low";
 }

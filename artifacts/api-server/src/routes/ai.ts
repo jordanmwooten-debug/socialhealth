@@ -8,10 +8,19 @@ import {
   GenerateContentStrategyResponse,
   SummarizeMonthlyReportBody,
   SummarizeMonthlyReportResponse,
+  GetAiStatusResponse,
 } from "@workspace/api-zod";
-import { AiServiceError, generateStructured, getCached, setCached, Type, type Schema } from "../lib/aiService";
+import { AiServiceError, generateStructured, getAiStatus, getCached, setCached, Type, type Schema } from "../lib/aiService";
 
 const router: IRouter = Router();
+
+// ---------------------------------------------------------------------------
+// GET /ai/status
+// ---------------------------------------------------------------------------
+
+router.get("/ai/status", (_req, res) => {
+  res.json(GetAiStatusResponse.parse(getAiStatus()));
+});
 
 // Note: these endpoints have no `security` requirement in the OpenAPI spec and are
 // shared across multiple frontends (e.g. Social Intelligence AI has no Clerk session

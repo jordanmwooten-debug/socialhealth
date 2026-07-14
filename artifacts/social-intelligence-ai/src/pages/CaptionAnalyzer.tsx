@@ -37,6 +37,7 @@ import {
   type CaptionAnalysis,
   type CaptionPerformanceExample,
 } from "@workspace/api-client-react";
+import { useAiConsent } from "@/lib/dataEngine/AiConsentContext";
 
 const PERFORMANCE_LEVEL_META: Record<
   CaptionAnalysis["predictedPerformanceLevel"],
@@ -107,9 +108,13 @@ export default function CaptionAnalyzerPage() {
     };
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  const { requestAiConsent } = useAiConsent();
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!caption.trim()) return;
+    const consented = await requestAiConsent();
+    if (!consented) return;
     const input = buildInput();
     setLastInput(input);
     mutation.mutate({ data: input });
