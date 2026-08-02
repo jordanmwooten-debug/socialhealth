@@ -1,0 +1,58 @@
+# Social Intelligence AI
+
+An AI-powered social media analytics platform that transforms social media data into actionable insights for marketers, content creators, and organizations. The application helps users identify performance trends, monitor engagement, and generate AI-driven recommendations to improve content strategy.
+
+## Overview
+
+Social Intelligence AI was built to simplify social media analysis by combining analytics with artificial intelligence. Instead of manually reviewing metrics across platforms, users can upload or analyze their data and receive meaningful insights about performance, engagement, and growth opportunities.
+
+## Features
+
+- AI-generated performance insights
+- Social media analytics dashboard
+- KPI tracking and reporting
+- Engagement trend analysis
+- Content performance evaluation
+- Interactive data visualizations
+- Executive-friendly reporting
+
+## Technologies Used
+
+- Python
+- Flask
+- HTML/CSS
+- JavaScript
+- OpenAI
+- Replit
+
+## Business Value
+
+This platform helps organizations:
+
+- Identify top-performing content
+- Monitor engagement trends
+- Improve content strategy
+- Reduce manual reporting
+- Generate executive-ready insights using AI
+
+## Live Demo
+
+https://socialhealth.replit.app/social-intelligence-ai/
+
+## Future Enhancements
+
+- Multi-platform API integrations
+- Automated reporting
+- Predictive engagement analytics
+- Sentiment analysis
+- Content recommendations
+- Team collaboration features
+
+## Author
+
+**Jordan Wooten**
+
+Enterprise SaaS | AI Solutions | Customer Enablement
+
+LinkedIn:
+https://linkedin.com/in/jordanwoot
